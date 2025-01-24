@@ -47,6 +47,7 @@ class DetThread(QThread):
         super(DetThread, self).__init__()
         self.weights = './yolov5s.pt'          # 模型权重文件路径
         self.current_weight = './yolov5s.pt'   # 当前使用的模型权重文件路径
+        self.source = '0'                      # 数据源，默认为摄像头（0）
         self.conf_thres = 0.25                 # 置信度阈值
         self.iou_thres = 0.45                  # IOU阈值
         self.jump_out = False                  # 跳出循环标志
