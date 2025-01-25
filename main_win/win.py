@@ -626,7 +626,7 @@ class Ui_mainWindow(object):
 "QSlider::sub-page:horizontal{                               \n"
 " background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9);                     \n"
 "}")
-        self.rateSlider.setMinimum(0) 
+        self.rateSlider.setMinimum(1) 
         self.rateSlider.setMaximum(10)
         self.rateSlider.setSingleStep(1) 
         self.rateSlider.setPageStep(1)
