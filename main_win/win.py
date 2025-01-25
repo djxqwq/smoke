@@ -620,15 +620,15 @@ class Ui_mainWindow(object):
 "     margin: -7px -7px -7px -7px;                  \n"
 "} \n"
 "QSlider::add-page:horizontal{\n"
-"background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9); \n"
+"background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #373737, stop:0.25 #373737, stop:0.5 #373737, stop:1 #373737); \n"
 "\n"
 "}\n"
 "QSlider::sub-page:horizontal{                               \n"
-" background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #373737, stop:0.25 #373737, stop:0.5 #373737, stop:1 #373737);                     \n"
+" background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9);                     \n"
 "}")
-        self.rateSlider.setMinimum(1)
-        self.rateSlider.setMaximum(20)
-        self.rateSlider.setSingleStep(1)
+        self.rateSlider.setMinimum(0) 
+        self.rateSlider.setMaximum(10)
+        self.rateSlider.setSingleStep(1) 
         self.rateSlider.setPageStep(1)
         self.rateSlider.setProperty("value", 1)
         self.rateSlider.setOrientation(QtCore.Qt.Horizontal)
@@ -960,7 +960,7 @@ class Ui_mainWindow(object):
         self.fileButton.setToolTip(_translate("mainWindow", "打开文件"))
         self.label_2.setText(_translate("mainWindow", "IoU阈值"))
         self.label.setText(_translate("mainWindow", "置信度"))
-        self.label_8.setText(_translate("mainWindow", "延迟"))
+        self.label_8.setText(_translate("mainWindow", "速度"))
         self.checkBox.setText(_translate("mainWindow", "启动延迟"))
         self.saveCheckBox.setText(_translate("mainWindow", "自动保存结果"))
         self.label_11.setText(_translate("mainWindow", "结果统计"))
