@@ -478,8 +478,10 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         self.chart_placeholder_1.getAxis('bottom').setLabel('Frames', **label_style)
         self.chart_placeholder_1.getAxis('left').setTextPen(pg.mkPen(color='#ADD8E6'))
         self.chart_placeholder_1.getAxis('bottom').setTextPen(pg.mkPen(color='#ADD8E6'))
-        if self.chart_placeholder_1.legend:
-            self.chart_placeholder_1.legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
+        # Access legend via plotItem
+        legend = self.chart_placeholder_1.plotItem.legend
+        if legend:
+            legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
         # === End Plot Initialization ===
 
     def search_pt(self):
@@ -709,22 +711,25 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         self.current_plot_time = 0
         self.time_points.clear()
         self.plot_data = {}
+        # Access legend via plotItem
+        legend = self.chart_placeholder_1.plotItem.legend
         # Remove existing curves from plot and legend
         for class_name, curve in self.plot_curves.items():
             try:
                 self.chart_placeholder_1.removeItem(curve)
-                if self.chart_placeholder_1.legend:
-                    self.chart_placeholder_1.legend.removeItem(curve.name())
+                if legend:
+                    legend.removeItem(curve.name()) # Remove by name
             except Exception as e:
                  print(f"Error removing curve for {class_name}: {e}")
         self.plot_curves = {}
-        # self.plot_colors = {} # Keep colors if desired across loads
         self.chart_placeholder_1.clear() # Ensure plot is fully cleared
-        # Re-add legend after clearing
-        if not self.chart_placeholder_1.legend:
+        # Re-add legend after clearing IF it doesn't exist (clear might remove it)
+        if not self.chart_placeholder_1.plotItem.legend:
              self.chart_placeholder_1.addLegend()
-        if self.chart_placeholder_1.legend:
-            self.chart_placeholder_1.legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
+        # Set legend text color again
+        legend = self.chart_placeholder_1.plotItem.legend # Get potentially new legend
+        if legend:
+            legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
         print("Plot reset complete.")
 
     def get_plot_color(self, class_name):
