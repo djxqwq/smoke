@@ -14,6 +14,9 @@
 
 
 from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5.QtMultimediaWidgets import QVideoWidget
+from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
+from PyQt5.QtGui import QMovie
 
 
 class Ui_mainWindow(object):
@@ -21,44 +24,76 @@ class Ui_mainWindow(object):
         mainWindow.setObjectName("mainWindow")
         mainWindow.resize(1394, 762)
         mainWindow.setMouseTracking(True)
+        
+        # 设置窗口图标
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/img/icon/图片1.png"),
                        QtGui.QIcon.Normal, QtGui.QIcon.Off)
         mainWindow.setWindowIcon(icon)
-        mainWindow.setStyleSheet("#mainWindow{border:none;}")
+        
+        # 创建中央部件
         self.centralwidget = QtWidgets.QWidget(mainWindow)
         self.centralwidget.setObjectName("centralwidget")
+        mainWindow.setCentralWidget(self.centralwidget)
+        
+        # 创建背景标签
+        self.background_label = QtWidgets.QLabel(self.centralwidget)
+        self.background_label.setObjectName("background_label")
+        
+        # 设置背景标签的大小策略
+        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        sizePolicy.setHorizontalStretch(1)
+        sizePolicy.setVerticalStretch(1)
+        self.background_label.setSizePolicy(sizePolicy)
+        
+        # 设置背景标签填充整个窗口
+        self.background_label.setGeometry(0, 0, mainWindow.width(), mainWindow.height())
+        
+        # 设置背景GIF
+        self.background_movie = QMovie("gifs/background.gif")
+        self.background_movie.setCacheMode(QMovie.CacheAll)
+        self.background_movie.setScaledSize(QtCore.QSize(mainWindow.width(), mainWindow.height()))
+        self.background_label.setMovie(self.background_movie)
+        self.background_movie.start()
+        
+        # 设置背景标签的样式
+        self.background_label.setStyleSheet("QLabel { background-color: transparent; }")
+        self.background_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.background_label.lower()  # 确保背景在最底层
+        
+        # 创建主布局
         self.verticalLayout_2 = QtWidgets.QVBoxLayout(self.centralwidget)
         self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
         self.verticalLayout_2.setSpacing(0)
         self.verticalLayout_2.setObjectName("verticalLayout_2")
+        
+        # 创建主GroupBox
         self.groupBox_18 = QtWidgets.QGroupBox(self.centralwidget)
-        self.groupBox_18.setStyleSheet("#groupBox_18{border-image: url(:/img/icon/background.jpg);\n"
-"border: 0px solid #42adff;\n"
-"border-radius:5px;}")
         self.groupBox_18.setTitle("")
         self.groupBox_18.setObjectName("groupBox_18")
+        self.verticalLayout_2.addWidget(self.groupBox_18)
+        
+        # 创建主GroupBox的垂直布局
         self.verticalLayout_6 = QtWidgets.QVBoxLayout(self.groupBox_18)
         self.verticalLayout_6.setContentsMargins(0, 0, 0, 0)
         self.verticalLayout_6.setSpacing(0)
         self.verticalLayout_6.setObjectName("verticalLayout_6")
+        
+        # 创建标题栏GroupBox
         self.groupBox = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox.setMinimumSize(QtCore.QSize(0, 45))
         self.groupBox.setMaximumSize(QtCore.QSize(16777215, 45))
-        self.groupBox.setStyleSheet("#groupBox{\n"
-"background-color: rgba(75, 75, 75, 200);\n"
-"border: 0px solid #42adff;\n"
-"border-left: 0px solid rgba(29, 83, 185, 255);\n"
-"border-right: 0px solid rgba(29, 83, 185, 255);\n"
-"border-bottom: 1px solid rgba(200, 200, 200,100);\n"
-";\n"
-"border-radius:0px;}")
         self.groupBox.setTitle("")
         self.groupBox.setObjectName("groupBox")
+        self.verticalLayout_6.addWidget(self.groupBox)
+        
+        # 创建标题栏GroupBox的水平布局
         self.horizontalLayout = QtWidgets.QHBoxLayout(self.groupBox)
         self.horizontalLayout.setContentsMargins(-1, 0, -1, 0)
         self.horizontalLayout.setSpacing(0)
         self.horizontalLayout.setObjectName("horizontalLayout")
+        
+        # 创建图标标签
         self.label_7 = QtWidgets.QLabel(self.groupBox)
         self.label_7.setMinimumSize(QtCore.QSize(40, 40))
         self.label_7.setMaximumSize(QtCore.QSize(40, 40))
@@ -66,100 +101,105 @@ class Ui_mainWindow(object):
         self.label_7.setText("")
         self.label_7.setObjectName("label_7")
         self.horizontalLayout.addWidget(self.label_7)
+        
+        # 创建标题标签
         self.label_4 = QtWidgets.QLabel(self.groupBox)
-        self.label_4.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 24px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_4.setStyleSheet("""
+            QLabel {
+                font-size: 24px;
+                font-family: "Microsoft YaHei";
+                font-weight: bold;
+                border-radius: 9px;
+                background: rgba(66, 195, 255, 0);
+                color: rgba(65, 173, 255, 0.9);
+            }
+        """)
         self.label_4.setObjectName("label_4")
         self.horizontalLayout.addWidget(self.label_4)
+        
+        # 添加弹性空间
         spacerItem = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         self.horizontalLayout.addItem(spacerItem)
+        
+        # 创建标题栏按钮布局
         self.horizontalLayout_5 = QtWidgets.QHBoxLayout()
         self.horizontalLayout_5.setSpacing(0)
         self.horizontalLayout_5.setObjectName("horizontalLayout_5")
+        
+        # 创建最小化、最大化、关闭按钮
         self.minButton = QtWidgets.QPushButton(self.groupBox)
-        self.minButton.setMinimumSize(QtCore.QSize(50, 28))
-        self.minButton.setMaximumSize(QtCore.QSize(50, 28))
-        self.minButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::focus{outline: none;}\n"
-"QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        self.minButton.setText("")
+        self.maxButton = QtWidgets.QPushButton(self.groupBox)
+        self.closeButton = QtWidgets.QPushButton(self.groupBox)
+        
+        # 设置按钮属性
+        for button in [self.minButton, self.maxButton, self.closeButton]:
+            button.setMinimumSize(QtCore.QSize(50, 28))
+            button.setMaximumSize(QtCore.QSize(50, 28))
+            button.setText("")
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: transparent;
+                    border: none;
+                }
+                QPushButton:hover {
+                    background-color: rgba(65, 173, 255, 0.2);
+                }
+            """)
+        
+        # 设置最大化按钮的特殊属性
+        self.maxButton.setCheckable(True)
+        
+        # 设置按钮图标
         icon1 = QtGui.QIcon()
         icon1.addPixmap(QtGui.QPixmap(":/img/icon/最小化.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.minButton.setIcon(icon1)
-        self.minButton.setObjectName("minButton")
-        self.horizontalLayout_5.addWidget(self.minButton)
-        self.maxButton = QtWidgets.QPushButton(self.groupBox)
-        self.maxButton.setMinimumSize(QtCore.QSize(50, 28))
-        self.maxButton.setMaximumSize(QtCore.QSize(50, 28))
-        self.maxButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::focus{outline: none;}\n"
-"QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        self.maxButton.setText("")
+        
         icon2 = QtGui.QIcon()
         icon2.addPixmap(QtGui.QPixmap(":/img/icon/正方形.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        icon2.addPixmap(QtGui.QPixmap(":/img/icon/还原.png"), QtGui.QIcon.Active, QtGui.QIcon.On)
-        icon2.addPixmap(QtGui.QPixmap(":/img/icon/还原.png"), QtGui.QIcon.Selected, QtGui.QIcon.On)
+        icon2.addPixmap(QtGui.QPixmap(":/img/icon/还原.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
         self.maxButton.setIcon(icon2)
-        self.maxButton.setCheckable(True)
-        self.maxButton.setObjectName("maxButton")
-        self.horizontalLayout_5.addWidget(self.maxButton)
-        self.closeButton = QtWidgets.QPushButton(self.groupBox)
-        self.closeButton.setMinimumSize(QtCore.QSize(50, 28))
-        self.closeButton.setMaximumSize(QtCore.QSize(50, 28))
-        self.closeButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::focus{outline: none;}\n"
-"QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        self.closeButton.setText("")
+        self.maxButton.setIconSize(QtCore.QSize(30, 30))
+        
         icon3 = QtGui.QIcon()
         icon3.addPixmap(QtGui.QPixmap(":/img/icon/关闭.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.closeButton.setIcon(icon3)
+        
+        # 设置按钮对象名
+        self.minButton.setObjectName("minButton")
+        self.maxButton.setObjectName("maxButton")
         self.closeButton.setObjectName("closeButton")
+        
+        # 添加按钮到布局
+        self.horizontalLayout_5.addWidget(self.minButton)
+        self.horizontalLayout_5.addWidget(self.maxButton)
         self.horizontalLayout_5.addWidget(self.closeButton)
+        
+        # 将按钮布局添加到标题栏布局
         self.horizontalLayout.addLayout(self.horizontalLayout_5)
-        self.verticalLayout_6.addWidget(self.groupBox)
+        
+        # 创建水平布局7（用于左侧控制面板和右侧区域）
         self.horizontalLayout_7 = QtWidgets.QHBoxLayout()
         self.horizontalLayout_7.setSpacing(0)
         self.horizontalLayout_7.setObjectName("horizontalLayout_7")
+        self.verticalLayout_6.addLayout(self.horizontalLayout_7)
+
+        # 创建右侧垂直布局 (for video area and spacer)
+        self.verticalLayout_right = QtWidgets.QVBoxLayout()
+        self.verticalLayout_right.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_right.setSpacing(0)
+        self.verticalLayout_right.setObjectName("verticalLayout_right")
+
+        # 创建其他控件并设置样式 (This block defines the actual groupBox_8 content)
         self.groupBox_8 = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox_8.setMinimumSize(QtCore.QSize(320, 0))
         self.groupBox_8.setMaximumSize(QtCore.QSize(320, 16777215))
-        self.groupBox_8.setStyleSheet("#groupBox_8{\n"
-"background-color: rgba(75, 75, 75, 200);\n"
-"border: 0px solid #42adff;\n"
-"border-radius:0px;}\n"
-"")
+        self.groupBox_8.setStyleSheet("""
+            QGroupBox {
+                background-color: rgba(13, 27, 42, 0.8);
+                border: 1px solid #415a77;
+                border-radius: 5px;
+            }
+        """)
         self.groupBox_8.setTitle("")
         self.groupBox_8.setObjectName("groupBox_8")
         self.verticalLayout_8 = QtWidgets.QVBoxLayout(self.groupBox_8)
@@ -735,13 +775,21 @@ class Ui_mainWindow(object):
         self.verticalLayout_7.setStretch(1, 1)
         self.verticalLayout_8.addLayout(self.verticalLayout_7)
         self.horizontalLayout_7.addWidget(self.groupBox_8)
+
+        # Add the right vertical layout to the horizontal layout
+        self.horizontalLayout_7.addLayout(self.verticalLayout_right)
+
+        # Define the video area group box (This block defines the actual groupBox_201 content)
         self.groupBox_201 = QtWidgets.QGroupBox(self.groupBox_18)
-        self.groupBox_201.setStyleSheet("#groupBox_201{\n"
-"background-color: rgba(95, 95, 95, 200);\n"
-"border: 0px solid #42adff;\n"
-"border-left: 1px solid rgba(200, 200, 200,100);\n"
-"border-right: 0px solid rgba(29, 83, 185, 255);\n"
-"border-radius:0px;}")
+        self.groupBox_201.setStyleSheet("""
+            QGroupBox {
+                background-color: rgba(13, 27, 42, 0.8);
+                border: 1px solid #415a77;
+                border-radius: 5px;
+                margin-top: 10px;
+                margin-bottom: 10px;
+            }
+        """)
         self.groupBox_201.setTitle("")
         self.groupBox_201.setObjectName("groupBox_201")
         self.verticalLayout_4 = QtWidgets.QVBoxLayout(self.groupBox_201)
@@ -796,11 +844,16 @@ class Ui_mainWindow(object):
         self.verticalLayout_4.addWidget(self.groupBox_3)
         self.splitter = QtWidgets.QSplitter(self.groupBox_201)
         self.splitter.setEnabled(True)
-        self.splitter.setStyleSheet("#splitter::handle{background: 1px solid  rgba(200, 200, 200,100);}")
+        self.splitter.setStyleSheet("""
+            QSplitter::handle {
+                background: #415a77;
+                margin: 2px;
+            }
+        """)
         self.splitter.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.splitter.setLineWidth(10)
         self.splitter.setOrientation(QtCore.Qt.Horizontal)
-        self.splitter.setHandleWidth(1)
+        self.splitter.setHandleWidth(2)
         self.splitter.setObjectName("splitter")
         self.raw_video = Label_click_Mouse(self.splitter)
         self.raw_video.setEnabled(True)
@@ -809,14 +862,16 @@ class Ui_mainWindow(object):
         sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(self.raw_video.sizePolicy().hasHeightForWidth())
         self.raw_video.setSizePolicy(sizePolicy)
-        self.raw_video.setMinimumSize(QtCore.QSize(200, 0))
+        self.raw_video.setMinimumSize(QtCore.QSize(300, 200))
         font = QtGui.QFont()
         font.setFamily("微软雅黑")
         font.setPointSize(36)
         self.raw_video.setFont(font)
         self.raw_video.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
         self.raw_video.setStyleSheet("color: rgb(218, 218, 218);\n"
-"")
+"border: 1px solid rgba(65, 173, 255, 0.3);\n"
+"border-radius: 4px;\n"
+"padding: 1px;")
         self.raw_video.setText("")
         self.raw_video.setScaledContents(False)
         self.raw_video.setAlignment(QtCore.Qt.AlignCenter)
@@ -828,14 +883,16 @@ class Ui_mainWindow(object):
         sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(self.out_video.sizePolicy().hasHeightForWidth())
         self.out_video.setSizePolicy(sizePolicy)
-        self.out_video.setMinimumSize(QtCore.QSize(200, 0))
+        self.out_video.setMinimumSize(QtCore.QSize(300, 200))
         font = QtGui.QFont()
         font.setFamily("微软雅黑")
         font.setPointSize(36)
         self.out_video.setFont(font)
         self.out_video.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
         self.out_video.setStyleSheet("color: rgb(218, 218, 218);\n"
-"")
+"border: 1px solid rgba(65, 173, 255, 0.3);\n"
+"border-radius: 4px;\n"
+"padding: 1px;")
         self.out_video.setText("")
         self.out_video.setScaledContents(False)
         self.out_video.setAlignment(QtCore.Qt.AlignCenter)
@@ -844,74 +901,137 @@ class Ui_mainWindow(object):
         self.horizontalLayout_12 = QtWidgets.QHBoxLayout()
         self.horizontalLayout_12.setContentsMargins(11, -1, 11, -1)
         self.horizontalLayout_12.setObjectName("horizontalLayout_12")
+        
+        # 添加运行按钮
         self.runButton = QtWidgets.QPushButton(self.groupBox_201)
         self.runButton.setMinimumSize(QtCore.QSize(40, 40))
         self.runButton.setStyleSheet("QPushButton {\n"
 "border-style: solid;\n"
 "border-width: 0px;\n"
 "border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);\n"
-"}\n"
-"QPushButton::focus{outline: none;}\n"
+"background-color: rgba(223, 223, 223, 0);}\n"
 "QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
 "background-color: rgba(223, 223, 223, 150);}")
-        self.runButton.setText("")
         icon7 = QtGui.QIcon()
         icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Disabled, QtGui.QIcon.Off)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Disabled, QtGui.QIcon.On)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Active, QtGui.QIcon.Off)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Active, QtGui.QIcon.On)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Selected, QtGui.QIcon.Off)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Selected, QtGui.QIcon.On)
         self.runButton.setIcon(icon7)
         self.runButton.setIconSize(QtCore.QSize(30, 30))
         self.runButton.setCheckable(True)
         self.runButton.setObjectName("runButton")
         self.horizontalLayout_12.addWidget(self.runButton)
-        self.progressBar = QtWidgets.QProgressBar(self.groupBox_201)
-        self.progressBar.setMaximumSize(QtCore.QSize(16777215, 5))
-        self.progressBar.setStyleSheet("QProgressBar{ color: rgb(255, 255, 255); font:12pt; border-radius:2px; text-align:center; border:none; background-color: rgba(215, 215, 215,100);} \n"
-"QProgressBar:chunk{ border-radius:0px; background: rgba(55, 55, 55, 200);}")
-        self.progressBar.setMaximum(1000)
-        self.progressBar.setProperty("value", 0)
-        self.progressBar.setTextVisible(False)
+        
+        # 添加倍速播放控制
+        self.speedLabel = QtWidgets.QLabel(self.groupBox_201)
+        self.speedLabel.setStyleSheet("QLabel {\n"
+"    color: rgb(218, 218, 218);\n"
+"    font-size: 14px;\n"
+"}")
+        self.speedLabel.setText("倍速:")
+        self.horizontalLayout_12.addWidget(self.speedLabel)
+        
+        self.speedComboBox = QtWidgets.QComboBox(self.groupBox_201)
+        self.speedComboBox.setMinimumSize(QtCore.QSize(80, 30))
+        self.speedComboBox.setStyleSheet("QComboBox {\n"
+"    background-color: rgba(75, 75, 75, 200);\n"
+"    color: rgb(218, 218, 218);\n"
+"    border: 1px solid rgba(200, 200, 200, 100);\n"
+"    border-radius: 4px;\n"
+"}\n"
+"QComboBox::drop-down {\n"
+"    border: none;\n"
+"}\n"
+"QComboBox::down-arrow {\n"
+"    image: url(:/img/icon/下拉.png);\n"
+"    width: 12px;\n"
+"    height: 12px;\n"
+"}")
+        self.speedComboBox.addItems(["0.5x", "1.0x", "1.5x", "2.0x", "3.0x"])
+        self.speedComboBox.setCurrentText("1.0x")
+        self.horizontalLayout_12.addWidget(self.speedComboBox)
+        
+        # 添加进度条
+        self.progressBar = QtWidgets.QSlider(self.groupBox_201)
+        self.progressBar.setMinimumSize(QtCore.QSize(0, 20))
+        self.progressBar.setStyleSheet("QSlider::groove:horizontal {\n"
+"    border: 1px solid #999999;\n"
+"    height: 8px;\n"
+"    background: rgba(215, 215, 215, 100);\n"
+"    margin: 2px 0;\n"
+"}\n"
+"QSlider::handle:horizontal {\n"
+"    background: rgba(55, 55, 55, 200);\n"
+"    border: 1px solid #5c5c5c;\n"
+"    width: 18px;\n"
+"    margin: -2px 0;\n"
+"    border-radius: 3px;\n"
+"}\n"
+"QSlider::sub-page:horizontal {\n"
+"    background: rgba(55, 55, 55, 200);\n"
+"    border: 1px solid #777;\n"
+"    height: 8px;\n"
+"    border-radius: 4px;\n"
+"}")
+        self.progressBar.setOrientation(QtCore.Qt.Horizontal)
         self.progressBar.setObjectName("progressBar")
         self.horizontalLayout_12.addWidget(self.progressBar)
+        
+        # 添加导出按钮
+        self.exportButton = QtWidgets.QPushButton(self.groupBox_201)
+        self.exportButton.setMinimumSize(QtCore.QSize(40, 40))
+        self.exportButton.setStyleSheet("QPushButton {\n"
+"border-style: solid;\n"
+"border-width: 0px;\n"
+"border-radius: 0px;\n"
+"background-color: rgba(223, 223, 223, 0);}\n"
+"QPushButton::hover {\n"
+"background-color: rgba(223, 223, 223, 150);}")
+        icon9 = QtGui.QIcon()
+        icon9.addPixmap(QtGui.QPixmap(":/img/icon/导出.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        self.exportButton.setIcon(icon9)
+        self.exportButton.setIconSize(QtCore.QSize(30, 30))
+        self.exportButton.setObjectName("exportButton")
+        self.horizontalLayout_12.addWidget(self.exportButton)
+        
+        # 添加停止按钮
         self.stopButton = QtWidgets.QPushButton(self.groupBox_201)
         self.stopButton.setMinimumSize(QtCore.QSize(40, 40))
         self.stopButton.setStyleSheet("QPushButton {\n"
 "border-style: solid;\n"
 "border-width: 0px;\n"
 "border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);\n"
-"}\n"
-"QPushButton::focus{outline: none;}\n"
+"background-color: rgba(223, 223, 223, 0);}\n"
 "QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
 "background-color: rgba(223, 223, 223, 150);}")
-        self.stopButton.setText("")
         icon8 = QtGui.QIcon()
         icon8.addPixmap(QtGui.QPixmap(":/img/icon/终止.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.stopButton.setIcon(icon8)
         self.stopButton.setIconSize(QtCore.QSize(30, 30))
         self.stopButton.setObjectName("stopButton")
         self.horizontalLayout_12.addWidget(self.stopButton)
+        
         self.verticalLayout_4.addLayout(self.horizontalLayout_12)
         self.verticalLayout_4.setStretch(1, 1)
-        self.horizontalLayout_7.addWidget(self.groupBox_201)
+        self.verticalLayout_right.addWidget(self.groupBox_201)
+
+        # 增加底部空白区域的大小
+        spacerItem_bottom = QtWidgets.QSpacerItem(20, 100, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
+        self.verticalLayout_right.addItem(spacerItem_bottom)
+
+        # 修改拉伸因子以增加底部空间
+        self.horizontalLayout_7.setStretch(0, 2)  # groupBox_8 (左侧面板)
+        self.horizontalLayout_7.setStretch(1, 5)  # verticalLayout_right (右侧区域)
+        self.verticalLayout_right.setStretch(0, 3)  # groupBox_201 (视频区域)
+        self.verticalLayout_right.setStretch(1, 2)  # spacerItem_bottom (底部空白)
+
+        # NOW add the main horizontal layout to the main vertical layout
         self.verticalLayout_6.addLayout(self.horizontalLayout_7)
+
         self.groupBox_4 = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox_4.setMinimumSize(QtCore.QSize(0, 30))
         self.groupBox_4.setMaximumSize(QtCore.QSize(16777215, 30))
         self.groupBox_4.setStyleSheet("#groupBox_4{\n"
-"background-color: rgba(75, 75, 75, 200);\n"
+"background-color: rgba(75, 75, 75, 150);\n"
 "border: 0px solid #42adff;\n"
 "border-left: 0px solid rgba(29, 83, 185, 255);\n"
 "border-right: 0px solid rgba(29, 83, 185, 255);\n"
@@ -940,15 +1060,142 @@ class Ui_mainWindow(object):
         self.horizontalLayout_10.addWidget(self.statistic_label)
         self.verticalLayout_6.addWidget(self.groupBox_4)
         self.verticalLayout_2.addWidget(self.groupBox_18)
+        
         mainWindow.setCentralWidget(self.centralwidget)
 
         self.retranslateUi(mainWindow)
         QtCore.QMetaObject.connectSlotsByName(mainWindow)
 
+        # 在setupUi方法的最后，添加全局样式设置
+        mainWindow.setStyleSheet("""
+            QMainWindow {
+                background: transparent;
+            }
+            QWidget {
+                background: transparent;
+            }
+            QGroupBox {
+                background-color: rgba(0, 0, 0, 0.1);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 5px;
+                color: rgba(65, 173, 255, 0.9);
+            }
+            QLabel {
+                color: rgba(65, 173, 255, 0.9);
+                background: transparent;
+                font-family: "Microsoft YaHei";
+            }
+            QPushButton {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 3px;
+                color: rgba(65, 173, 255, 0.9);
+                font-family: "Microsoft YaHei";
+            }
+            QPushButton:hover {
+                background-color: rgba(65, 173, 255, 0.2);
+            }
+            QComboBox {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 3px;
+                color: rgba(65, 173, 255, 0.9);
+                font-family: "Microsoft YaHei";
+                padding: 1px 18px 1px 3px;
+            }
+            QComboBox:drop-down {
+                border: none;
+                background: transparent;
+            }
+            QComboBox::down-arrow {
+                image: url(:/img/icon/下拉_白色.png);
+            }
+            QSpinBox, QDoubleSpinBox {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 3px;
+                color: rgba(65, 173, 255, 0.9);
+                font-family: "Microsoft YaHei";
+            }
+            QSlider::groove:horizontal {
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                height: 3px;
+                background: rgba(0, 0, 0, 0.2);
+            }
+            QSlider::handle:horizontal {
+                background: rgba(65, 173, 255, 0.9);
+                width: 12px;
+                margin: -5px 0;
+                border-radius: 6px;
+            }
+            QCheckBox {
+                color: rgba(65, 173, 255, 0.9);
+                font-family: "Microsoft YaHei";
+            }
+            QListWidget {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                color: rgba(65, 173, 255, 0.9);
+                font-family: "Microsoft YaHei";
+            }
+            QProgressBar {
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 3px;
+                background-color: rgba(0, 0, 0, 0.2);
+                text-align: center;
+                color: rgba(65, 173, 255, 0.9);
+            }
+            QProgressBar::chunk {
+                background-color: rgba(65, 173, 255, 0.3);
+            }
+        """)
+        
+        # 设置特定控件的样式
+        self.groupBox.setStyleSheet("""
+            QGroupBox {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: none;
+                border-bottom: 1px solid rgba(65, 173, 255, 0.5);
+            }
+        """)
+        
+        self.groupBox_8.setStyleSheet("""
+            QGroupBox {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 5px;
+            }
+        """)
+        
+        self.groupBox_201.setStyleSheet("""
+            QGroupBox {
+                background-color: rgba(0, 0, 0, 0.2);
+                border: 1px solid rgba(65, 173, 255, 0.5);
+                border-radius: 5px;
+                margin-top: 10px;
+                margin-bottom: 10px;
+            }
+        """)
+        
+        self.splitter.setStyleSheet("""
+            QSplitter::handle {
+                background: rgba(65, 173, 255, 0.5);
+                margin: 2px;
+            }
+        """)
+
     def retranslateUi(self, mainWindow):
         _translate = QtCore.QCoreApplication.translate
         mainWindow.setWindowTitle(_translate("mainWindow", "YOLOv5检测界面"))
         self.label_4.setText(_translate("mainWindow", "YOLOv5图形界面"))
+        self.groupBox_201.setTitle("")
+        self.groupBox_8.setTitle("")
+        self.groupBox_4.setTitle("")
+        self.minButton.setToolTip(_translate("mainWindow", "最小化"))
+        self.maxButton.setToolTip(_translate("mainWindow", "最大化"))
+        self.closeButton.setToolTip(_translate("mainWindow", "关闭"))
+        self.speedLabel.setText(_translate("mainWindow", "倍速:"))
+        self.exportButton.setToolTip(_translate("mainWindow", "导出视频"))
         self.label_5.setText(_translate("mainWindow", "设置"))
         self.label_3.setText(_translate("mainWindow", "模型选择"))
         self.comboBox.setItemText(0, _translate("mainWindow", "yolov5l.pt"))
@@ -965,5 +1212,17 @@ class Ui_mainWindow(object):
         self.saveCheckBox.setText(_translate("mainWindow", "自动保存结果"))
         self.label_11.setText(_translate("mainWindow", "结果统计"))
         self.label_6.setText(_translate("mainWindow", "实时预览"))
+        
+        # 连接窗口大小改变信号
+        mainWindow.resizeEvent = self.handleResize
+
+    def handleResize(self, event):
+        """处理窗口大小改变事件"""
+        if hasattr(self, 'background_label') and hasattr(self, 'background_movie'):
+            self.background_label.setGeometry(0, 0, event.size().width(), event.size().height())
+            self.background_movie.setScaledSize(QtCore.QSize(event.size().width(), event.size().height()))
+        if event:
+            event.accept()
+
 from MouseLabel import Label_click_Mouse
 import apprcc_rc

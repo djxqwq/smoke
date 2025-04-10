@@ -6,7 +6,7 @@
 4. ** 配置管理**：自动搜索模型文件，保存和加载用户设置。
 '''
 
-from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMenu, QAction
+from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMenu, QAction, QMessageBox
 from main_win.win import Ui_mainWindow
 from PyQt5.QtCore import Qt, QPoint, QTimer, QThread, pyqtSignal
 from PyQt5.QtGui import QImage, QPixmap, QPainter, QIcon
@@ -42,6 +42,10 @@ class DetThread(QThread):
     send_msg = pyqtSignal(str)
     send_percent = pyqtSignal(int)
     send_fps = pyqtSignal(str)
+    raw_img = pyqtSignal(np.ndarray)
+    out_img = pyqtSignal(np.ndarray)
+    progress = pyqtSignal(int)
+    fps = pyqtSignal(float)
 
     def __init__(self):
         super(DetThread, self).__init__()
@@ -56,6 +60,8 @@ class DetThread(QThread):
         self.rate_check = True                 # 是否启用延迟
         self.rate = 100                        # 延迟速率
         self.save_fold = './result'            # 保存结果的文件夹路径
+        self.play_speed = 1.0
+        self.current_frame = 0
 
     @torch.no_grad()
     def run(self,
@@ -233,6 +239,11 @@ class DetThread(QThread):
         except Exception as e:
             self.send_msg.emit('%s' % e)
 
+    def process_frame(self, frame):
+        # 在这里添加帧处理逻辑
+        # 例如：目标检测、图像处理等
+        return frame
+
 
 class MainWindow(QMainWindow, Ui_mainWindow):
     def __init__(self, parent=None):
@@ -313,6 +324,23 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         self.checkBox.clicked.connect(self.checkrate)
         self.saveCheckBox.clicked.connect(self.is_save)
         self.load_setting()
+
+        # 初始化变量
+        self.video_path = None
+        self.video_writer = None
+        self.frame_count = 0
+        self.current_frame = 0
+        self.fps = 0
+        self.play_speed = 1.0
+        self.is_playing = False
+        
+        # 连接信号和槽
+        self.runButton.clicked.connect(self.toggle_play)
+        self.stopButton.clicked.connect(self.stop_video)
+        self.exportButton.clicked.connect(self.export_video)
+        self.speedComboBox.currentTextChanged.connect(self.change_speed)
+        self.progressBar.sliderPressed.connect(self.on_progress_pressed)
+        self.progressBar.sliderReleased.connect(self.on_progress_released)
 
     def search_pt(self):
         pt_list = os.listdir('./pt')
@@ -426,6 +454,9 @@ class MainWindow(QMainWindow, Ui_mainWindow):
             with open(config_file, 'w', encoding='utf-8') as f:
                 f.write(config_json)
             self.stop()
+            # 自动开始运行
+            self.runButton.setChecked(True)
+            self.run_or_continue()
 
     # 窗口最大化
     def max_or_restore(self):
@@ -521,14 +552,99 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         config_json = json.dumps(config, ensure_ascii=False, indent=2)
         with open(config_file, 'w', encoding='utf-8') as f:
             f.write(config_json)
-        MessageBox(
-            self.closeButton, title='提示', text='正在关闭程序', time=2000, auto=True).exec_()
         sys.exit(0)
+
+    def toggle_play(self):
+        if not self.video_path:
+            return
+            
+        self.is_playing = not self.is_playing
+        if self.is_playing:
+            self.det_thread.source = self.video_path
+            self.det_thread.play_speed = self.play_speed
+            self.det_thread.is_continue = True
+            self.det_thread.start()
+        else:
+            self.det_thread.is_continue = False
+            
+    def stop_video(self):
+        self.is_playing = False
+        self.det_thread.is_continue = False
+        self.current_frame = 0
+        self.progressBar.setValue(0)
+        
+    def change_speed(self, speed_text):
+        speed = float(speed_text.replace('x', ''))
+        self.play_speed = speed
+        if self.is_playing:
+            self.det_thread.play_speed = speed
+            
+    def on_progress_pressed(self):
+        self.det_thread.is_continue = False
+        
+    def on_progress_released(self):
+        if not self.video_path:
+            return
+            
+        value = self.progressBar.value()
+        frame_pos = int(value * self.frame_count / 1000)
+        self.current_frame = frame_pos
+        
+        if self.is_playing:
+            self.det_thread.current_frame = frame_pos
+            self.det_thread.is_continue = True
+            
+    def update_progress(self, value):
+        self.progressBar.setValue(value)
+        
+    def update_fps(self, fps):
+        self.fps = fps
+        self.fps_label.setText(f"FPS: {fps:.1f}")
+        
+    def export_video(self):
+        if not self.video_path or not self.det_thread.out_img:
+            return
+            
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "导出视频",
+            "",
+            "Video Files (*.mp4 *.avi *.mkv)"
+        )
+        
+        if file_path:
+            # 获取原始视频的帧率和分辨率
+            cap = cv2.VideoCapture(self.video_path)
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            cap.release()
+            
+            # 创建视频写入器
+            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+            out = cv2.VideoWriter(file_path, fourcc, fps, (width, height))
+            
+            # 重新处理视频并保存
+            cap = cv2.VideoCapture(self.video_path)
+            while cap.isOpened():
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                    
+                # 处理帧
+                processed_frame = self.det_thread.process_frame(frame)
+                out.write(processed_frame)
+                
+            cap.release()
+            out.release()
+            
+            QMessageBox.information(self, "提示", "视频导出完成！")
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     myWin = MainWindow()
+    # 设置窗口大小为中等大小
+    myWin.resize(1200, 800)
     myWin.show()
-    # myWin.showMaximized()
     sys.exit(app.exec_())

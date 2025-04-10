@@ -1,7 +1,7 @@
 # 这段代码定义了两个自定义的 QLabel 类，用于处理鼠标事件：
 
 from PyQt5.QtWidgets import QLabel
-from PyQt5.QtCore import pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal
 
 
 class LabelMouse(QLabel):
@@ -20,8 +20,14 @@ class LabelMouse(QLabel):
 
 
 class Label_click_Mouse(QLabel):
-    clicked = pyqtSignal()
+    clicked = pyqtSignal()  # 自定义信号
+    right_clicked = pyqtSignal()  # 自定义信号
 
-    # 鼠标点击事件
+    def __init__(self, parent=None):
+        super(Label_click_Mouse, self).__init__(parent)
+
     def mousePressEvent(self, event):
-        self.clicked.emit()
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
+        elif event.button() == Qt.RightButton:
+            self.right_clicked.emit()
