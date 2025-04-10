@@ -20,6 +20,7 @@ import torch.backends.cudnn as cudnn
 import os
 import time
 import cv2
+import pyqtgraph as pg  # Import pyqtgraph
 
 from models.experimental import attempt_load
 from utils.datasets import LoadImages, LoadWebcam
@@ -32,7 +33,6 @@ from utils.plots import Annotator, colors, save_one_box
 from utils.torch_utils import select_device
 from utils.capnums import Camera
 from dialog.rtsp_win import Window
-import pyqtgraph as pg # Import pyqtgraph
 from collections import deque # Import deque for efficient data storage
 import random # For assigning random colors
 
