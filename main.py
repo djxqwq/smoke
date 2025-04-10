@@ -32,6 +32,9 @@ from utils.plots import Annotator, colors, save_one_box
 from utils.torch_utils import select_device
 from utils.capnums import Camera
 from dialog.rtsp_win import Window
+import pyqtgraph as pg # Import pyqtgraph
+from collections import deque # Import deque for efficient data storage
+import random # For assigning random colors
 
 
 class DetThread(QThread):
@@ -410,7 +413,7 @@ class MainWindow(QMainWindow, Ui_mainWindow):
             lambda x: self.show_image(x, self.raw_video))
         self.det_thread.send_img.connect(
             lambda x: self.show_image(x, self.out_video))
-        self.det_thread.send_statistic.connect(self.show_statistic)
+        self.det_thread.send_statistic.connect(self.update_plot)
         self.det_thread.send_msg.connect(lambda x: self.show_msg(x))
         self.det_thread.send_percent.connect(
             lambda x: self.progressBar.setValue(x))
@@ -455,6 +458,29 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         self.speedComboBox.currentTextChanged.connect(self.change_speed)
         self.progressBar.sliderPressed.connect(self.on_progress_pressed)
         self.progressBar.sliderReleased.connect(self.on_progress_released)
+
+        # === Plot Initialization ===
+        self.max_plot_points = 100 # Max data points to show on the plot
+        self.plot_data = {} # Dictionary to store data for each class {class_name: deque}
+        self.plot_curves = {} # Dictionary to store plot curve objects {class_name: PlotDataItem}
+        self.plot_colors = {} # Dictionary to store colors for each class {class_name: color}
+        self.time_points = deque(maxlen=self.max_plot_points) # Store time points (frame counts)
+        self.current_plot_time = 0 # Track the current time point (frame count)
+
+        # Setup PlotWidget
+        self.chart_placeholder_1.setLabel('left', 'Count')
+        self.chart_placeholder_1.setLabel('bottom', 'Frames')
+        self.chart_placeholder_1.showGrid(x=True, y=True)
+        self.chart_placeholder_1.addLegend()
+        # Set text color for labels and legend
+        label_style = {'color': '#ADD8E6', 'font-size': '12pt'}
+        self.chart_placeholder_1.getAxis('left').setLabel('Count', **label_style)
+        self.chart_placeholder_1.getAxis('bottom').setLabel('Frames', **label_style)
+        self.chart_placeholder_1.getAxis('left').setTextPen(pg.mkPen(color='#ADD8E6'))
+        self.chart_placeholder_1.getAxis('bottom').setTextPen(pg.mkPen(color='#ADD8E6'))
+        if self.chart_placeholder_1.legend:
+            self.chart_placeholder_1.legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
+        # === End Plot Initialization ===
 
     def search_pt(self):
         pt_list = os.listdir('./pt')
@@ -596,6 +622,7 @@ class MainWindow(QMainWindow, Ui_mainWindow):
                 self.fps = cap.get(cv2.CAP_PROP_FPS)
                 cap.release()
             
+            self.reset_plot() # Reset the plot when opening a new file
             self.statistic_msg('Loaded file：{}'.format(os.path.basename(name)))
             config['open_fold'] = os.path.dirname(name)
             config_json = json.dumps(config, ensure_ascii=False, indent=2)
@@ -676,17 +703,92 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         except Exception as e:
             print(repr(e))
 
-    def show_statistic(self, statistic_dic):
+    def reset_plot(self):
+        """Clears the plot and resets data structures."""
+        print("Resetting plot...")
+        self.current_plot_time = 0
+        self.time_points.clear()
+        self.plot_data = {}
+        # Remove existing curves from plot and legend
+        for class_name, curve in self.plot_curves.items():
+            try:
+                self.chart_placeholder_1.removeItem(curve)
+                if self.chart_placeholder_1.legend:
+                    self.chart_placeholder_1.legend.removeItem(curve.name())
+            except Exception as e:
+                 print(f"Error removing curve for {class_name}: {e}")
+        self.plot_curves = {}
+        # self.plot_colors = {} # Keep colors if desired across loads
+        self.chart_placeholder_1.clear() # Ensure plot is fully cleared
+        # Re-add legend after clearing
+        if not self.chart_placeholder_1.legend:
+             self.chart_placeholder_1.addLegend()
+        if self.chart_placeholder_1.legend:
+            self.chart_placeholder_1.legend.setLabelTextColor(pg.mkColor('#ADD8E6'))
+        print("Plot reset complete.")
+
+    def get_plot_color(self, class_name):
+        """Assigns a unique color to each class name."""
+        if class_name not in self.plot_colors:
+            # Generate a random bright color
+            r = random.randint(100, 255)
+            g = random.randint(100, 255)
+            b = random.randint(100, 255)
+            self.plot_colors[class_name] = (r, g, b)
+        return self.plot_colors[class_name]
+
+    def update_plot(self, statistic_dic):
+        """Updates the plot with new statistics data."""
         try:
-            self.resultWidget.clear()
-            statistic_dic = sorted(statistic_dic.items(),
-                                   key=lambda x: x[1], reverse=True)
-            statistic_dic = [i for i in statistic_dic if i[1] > 0]
-            results = [' '+str(i[0]) + '：' + str(i[1]) for i in statistic_dic]
-            self.resultWidget.addItems(results)
+            self.current_plot_time += 1
+            self.time_points.append(self.current_plot_time)
+
+            # Keep track of classes detected in this frame
+            detected_classes_in_frame = set(statistic_dic.keys())
+
+            # Update data for existing and new classes
+            for class_name, count in statistic_dic.items():
+                if class_name not in self.plot_data:
+                    # Initialize data and curve for new class
+                    self.plot_data[class_name] = deque(maxlen=self.max_plot_points)
+                    # Fill previous points with 0 for this new curve
+                    for _ in range(len(self.time_points) - 1):
+                         self.plot_data[class_name].append(0)
+
+                    color = self.get_plot_color(class_name)
+                    pen = pg.mkPen(color=color, width=2)
+                    curve = self.chart_placeholder_1.plot(pen=pen, name=class_name)
+                    self.plot_curves[class_name] = curve
+                    print(f"Added plot curve for: {class_name}")
+
+                # Append new count (or 0 if not detected this frame but existed before)
+                self.plot_data[class_name].append(count)
+
+            # For classes that existed but weren't detected this frame, append 0
+            existing_classes = set(self.plot_data.keys())
+            undetected_classes = existing_classes - detected_classes_in_frame
+            for class_name in undetected_classes:
+                 if len(self.plot_data[class_name]) < len(self.time_points): # Ensure alignment
+                      self.plot_data[class_name].append(0)
+
+            # Update plot curves
+            valid_time_points = list(self.time_points)
+            for class_name, curve in self.plot_curves.items():
+                valid_data = list(self.plot_data[class_name])
+                # Ensure data aligns with time points (might be shorter if class just appeared)
+                current_len_diff = len(valid_time_points) - len(valid_data)
+                if current_len_diff > 0:
+                     aligned_data = [0] * current_len_diff + valid_data
+                else:
+                     aligned_data = valid_data
+                # Ensure lengths match exactly before setting data
+                if len(valid_time_points) == len(aligned_data):
+                    curve.setData(x=valid_time_points, y=aligned_data)
+                else:
+                     print(f"Warning: Data length mismatch for {class_name}. Time: {len(valid_time_points)}, Data: {len(aligned_data)}")
 
         except Exception as e:
-            print(repr(e))
+            print(f"Error updating plot: {e}")
 
     def closeEvent(self, event):
         self.det_thread.jump_out = True

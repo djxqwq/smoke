@@ -17,6 +17,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.QtMultimediaWidgets import QVideoWidget
 from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
 from PyQt5.QtGui import QMovie
+import pyqtgraph as pg # Import pyqtgraph
 
 
 class Ui_mainWindow(object):
@@ -195,8 +196,8 @@ class Ui_mainWindow(object):
         self.groupBox_8.setMaximumSize(QtCore.QSize(320, 16777215))
         self.groupBox_8.setStyleSheet("""
             QGroupBox {
-                background-color: rgba(13, 27, 42, 0.8);
-                border: 1px solid #415a77;
+                background-color: transparent; /* 设置透明背景 */
+                border: 1px solid rgba(65, 173, 255, 0.8); /* 浅蓝色边框 */
                 border-radius: 5px;
             }
         """)
@@ -783,8 +784,8 @@ class Ui_mainWindow(object):
         self.groupBox_201 = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox_201.setStyleSheet("""
             QGroupBox {
-                background-color: rgba(13, 27, 42, 0.8);
-                border: 1px solid #415a77;
+                background-color: transparent; /* 设置透明背景 */
+                border: 1px solid rgba(65, 173, 255, 0.8); /* 浅蓝色边框 */
                 border-radius: 5px;
                 margin-top: 10px;
                 margin-bottom: 10px;
@@ -1014,15 +1015,40 @@ class Ui_mainWindow(object):
         self.verticalLayout_4.setStretch(1, 1)
         self.verticalLayout_right.addWidget(self.groupBox_201)
 
-        # 增加底部空白区域的大小
-        spacerItem_bottom = QtWidgets.QSpacerItem(20, 100, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
-        self.verticalLayout_right.addItem(spacerItem_bottom)
+        # Create a horizontal layout for the charts
+        self.horizontalLayout_charts = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_charts.setObjectName("horizontalLayout_charts")
+        self.horizontalLayout_charts.setSpacing(10) # Add some spacing between charts
 
-        # 修改拉伸因子以增加底部空间
-        self.horizontalLayout_7.setStretch(0, 2)  # groupBox_8 (左侧面板)
-        self.horizontalLayout_7.setStretch(1, 5)  # verticalLayout_right (右侧区域)
+        # Create chart placeholder 1 using pyqtgraph PlotWidget
+        self.chart_placeholder_1 = pg.PlotWidget(title="Class Counts Over Time")
+        self.chart_placeholder_1.setObjectName("chart_placeholder_1")
+        self.chart_placeholder_1.setMinimumSize(QtCore.QSize(150, 100)) # Set minimum size
+        # Optional: Set background transparent or specific color
+        self.chart_placeholder_1.setBackground('transparent') # or e.g., (20, 20, 30, 180)
+        # Add plot widget directly instead of GroupBox
+        self.horizontalLayout_charts.addWidget(self.chart_placeholder_1)
+
+        # Keep placeholders 2 and 3 as GroupBoxes for now
+        self.chart_placeholder_2 = QtWidgets.QGroupBox("图表区域 2")
+        # ... (rest of placeholder 2 setup)
+        self.horizontalLayout_charts.addWidget(self.chart_placeholder_2)
+
+        self.chart_placeholder_3 = QtWidgets.QGroupBox("图表区域 3")
+        # ... (rest of placeholder 3 setup)
+        self.horizontalLayout_charts.addWidget(self.chart_placeholder_3)
+
+        # Add the chart layout to the right vertical layout
+        self.verticalLayout_right.addLayout(self.horizontalLayout_charts)
+
+        # Set stretch factors for the vertical layout (video area vs charts area)
         self.verticalLayout_right.setStretch(0, 3)  # groupBox_201 (视频区域)
-        self.verticalLayout_right.setStretch(1, 2)  # spacerItem_bottom (底部空白)
+        self.verticalLayout_right.setStretch(1, 2)  # horizontalLayout_charts (图表区域)
+
+        # Set stretch factors for the horizontal layout (equal size for charts)
+        self.horizontalLayout_charts.setStretch(0, 1)
+        self.horizontalLayout_charts.setStretch(1, 1)
+        self.horizontalLayout_charts.setStretch(2, 1)
 
         # NOW add the main horizontal layout to the main vertical layout
         self.verticalLayout_6.addLayout(self.horizontalLayout_7)
@@ -1071,37 +1097,57 @@ class Ui_mainWindow(object):
             QMainWindow {
                 background: transparent;
             }
-            QWidget {
-                background: transparent;
+            QWidget#centralwidget { /* Apply background only to the central widget if needed, or keep transparent */
+                 background: transparent;
             }
             QGroupBox {
-                background-color: rgba(0, 0, 0, 0.1);
-                border: 1px solid rgba(65, 173, 255, 0.5);
+                background-color: transparent; /* Default transparent background */
+                border: 1px solid rgba(65, 173, 255, 0.8); /* Default light blue border */
                 border-radius: 5px;
-                color: rgba(65, 173, 255, 0.9);
+                margin-top: 5px; /* Add some margin for titles */
+            }
+            QGroupBox::title {
+                 subcontrol-origin: margin;
+                 left: 10px;
+                 padding: 0 3px 0 3px;
+                 color: rgba(173, 216, 230, 0.9); /* Light blue title */
             }
             QLabel {
-                color: rgba(65, 173, 255, 0.9);
+                color: rgba(173, 216, 230, 0.9); /* Light blue text */
                 background: transparent;
                 font-family: "Microsoft YaHei";
             }
             QPushButton {
-                background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
-                border-radius: 3px;
-                color: rgba(65, 173, 255, 0.9);
-                font-family: "Microsoft YaHei";
+                 background-color: rgba(0, 0, 0, 0.1);
+                 border: 1px solid rgba(65, 173, 255, 0.6);
+                 border-radius: 3px;
+                 color: rgba(173, 216, 230, 0.9);
+                 font-family: "Microsoft YaHei";
+                 padding: 4px 8px;
             }
             QPushButton:hover {
-                background-color: rgba(65, 173, 255, 0.2);
+                 background-color: rgba(65, 173, 255, 0.2);
+                 border: 1px solid rgba(65, 173, 255, 0.9);
+            }
+            QPushButton:pressed {
+                 background-color: rgba(65, 173, 255, 0.1);
+            }
+            /* Style for specific title bar buttons */
+            QPushButton#minButton, QPushButton#maxButton, QPushButton#closeButton {
+                background-color: transparent;
+                border: none;
+                padding: 0px;
+            }
+            QPushButton#minButton:hover, QPushButton#maxButton:hover, QPushButton#closeButton:hover {
+                 background-color: rgba(65, 173, 255, 0.2);
             }
             QComboBox {
                 background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
+                border: 1px solid rgba(65, 173, 255, 0.6);
                 border-radius: 3px;
-                color: rgba(65, 173, 255, 0.9);
+                color: rgba(173, 216, 230, 0.9);
                 font-family: "Microsoft YaHei";
-                padding: 1px 18px 1px 3px;
+                padding: 1px 18px 1px 5px;
             }
             QComboBox:drop-down {
                 border: none;
@@ -1109,79 +1155,172 @@ class Ui_mainWindow(object):
             }
             QComboBox::down-arrow {
                 image: url(:/img/icon/下拉_白色.png);
+                width: 10px;
+                height: 10px;
             }
+             QComboBox QAbstractItemView { /* Style for dropdown list */
+                 background-color: rgba(13, 27, 42, 0.95); /* Dark background for dropdown */
+                 border: 1px solid rgba(65, 173, 255, 0.8);
+                 selection-background-color: rgba(65, 173, 255, 0.3);
+                 color: rgba(173, 216, 230, 0.9);
+                 outline: none;
+             }
             QSpinBox, QDoubleSpinBox {
                 background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
+                border: 1px solid rgba(65, 173, 255, 0.6);
                 border-radius: 3px;
-                color: rgba(65, 173, 255, 0.9);
+                color: rgba(173, 216, 230, 0.9);
                 font-family: "Microsoft YaHei";
+                padding: 1px 5px;
             }
+             /* SpinBox/DoubleSpinBox Buttons */
+             QSpinBox::up-button, QDoubleSpinBox::up-button {
+                 subcontrol-origin: border;
+                 subcontrol-position: top right;
+                 width: 16px;
+                 image: url(:/img/icon/箭头_列表收起.png);
+                 background-color: transparent;
+             }
+             QSpinBox::down-button, QDoubleSpinBox::down-button {
+                 subcontrol-origin: border;
+                 subcontrol-position: bottom right;
+                 width: 16px;
+                 image: url(:/img/icon/箭头_列表展开.png);
+                 background-color: transparent;
+             }
+             QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+             QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+                 background-color: rgba(65, 173, 255, 0.2);
+             }
             QSlider::groove:horizontal {
-                border: 1px solid rgba(65, 173, 255, 0.5);
+                border: 1px solid rgba(65, 173, 255, 0.6);
                 height: 3px;
                 background: rgba(0, 0, 0, 0.2);
+                 margin: 0px 5px; /* Adjust margin for handle */
             }
             QSlider::handle:horizontal {
                 background: rgba(65, 173, 255, 0.9);
                 width: 12px;
-                margin: -5px 0;
+                margin: -5px 0; /* Handle goes over groove */
                 border-radius: 6px;
             }
+             QSlider::add-page:horizontal { background: rgba(0, 0, 0, 0.2); }
+             QSlider::sub-page:horizontal { background: rgba(65, 173, 255, 0.6); }
             QCheckBox {
-                color: rgba(65, 173, 255, 0.9);
+                color: rgba(173, 216, 230, 0.9);
                 font-family: "Microsoft YaHei";
+                 spacing: 5px;
             }
+             QCheckBox::indicator {
+                 width: 20px;
+                 height: 20px;
+             }
+             QCheckBox::indicator:unchecked {
+                 image: url(:/img/icon/button-off.png);
+             }
+             QCheckBox::indicator:checked {
+                 image: url(:/img/icon/button-on.png);
+             }
             QListWidget {
                 background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
-                color: rgba(65, 173, 255, 0.9);
+                border: 1px solid rgba(65, 173, 255, 0.6);
+                color: rgba(173, 216, 230, 0.9);
                 font-family: "Microsoft YaHei";
+                 padding: 2px;
             }
-            QProgressBar {
-                border: 1px solid rgba(65, 173, 255, 0.5);
-                border-radius: 3px;
-                background-color: rgba(0, 0, 0, 0.2);
-                text-align: center;
-                color: rgba(65, 173, 255, 0.9);
+             QListWidget::item:selected {
+                 background-color: rgba(65, 173, 255, 0.3);
+                 border: none;
+             }
+            QSplitter::handle {
+                background: rgba(65, 173, 255, 0.5);
             }
-            QProgressBar::chunk {
-                background-color: rgba(65, 173, 255, 0.3);
-            }
+            QSplitter::handle:horizontal {
+                 width: 2px;
+                 margin: 2px 0;
+             }
+             QSplitter::handle:vertical {
+                 height: 2px;
+                 margin: 0 2px;
+             }
         """)
-        
-        # 设置特定控件的样式
+
+        # --- Specific Overrides for GroupBoxes --- #
+
+        # Title bar groupbox - transparent background, only bottom border
         self.groupBox.setStyleSheet("""
             QGroupBox {
-                background-color: rgba(0, 0, 0, 0.2);
+                background-color: transparent;
                 border: none;
-                border-bottom: 1px solid rgba(65, 173, 255, 0.5);
+                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                border-radius: 0px; /* No rounded corners for title bar */
+                margin-top: 0px; /* Reset margin */
             }
         """)
-        
-        self.groupBox_8.setStyleSheet("""
+
+        # Left Panel Header GroupBoxes - transparent background, only bottom border
+        self.groupBox_2.setStyleSheet("""
             QGroupBox {
-                background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
-                border-radius: 5px;
+                background-color: transparent;
+                border: none;
+                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                border-radius: 0px;
+                margin-top: 0px;
             }
         """)
-        
-        self.groupBox_201.setStyleSheet("""
+        self.groupBox_9.setStyleSheet("""
             QGroupBox {
-                background-color: rgba(0, 0, 0, 0.2);
-                border: 1px solid rgba(65, 173, 255, 0.5);
-                border-radius: 5px;
-                margin-top: 10px;
-                margin-bottom: 10px;
+                background-color: transparent;
+                border: none;
+                border-top: 1px solid rgba(65, 173, 255, 0.8); /* Top border instead? */
+                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                border-radius: 0px;
+                margin-top: 0px;
             }
         """)
-        
+
+        # Video Area Header GroupBox - transparent background, only bottom border
+        self.groupBox_3.setStyleSheet("""
+            QGroupBox {
+                background-color: transparent;
+                border: none;
+                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                border-radius: 0px;
+                margin-top: 0px;
+            }
+        """)
+
+        # Status Bar GroupBox - transparent background, only top border
+        self.groupBox_4.setStyleSheet("""
+            QGroupBox {
+                background-color: transparent;
+                border: none;
+                border-top: 1px solid rgba(65, 173, 255, 0.8);
+                border-radius: 0px;
+                margin-top: 0px;
+            }
+        """)
+
+        # Internal layout GroupBoxes in left panel - no border, transparent bg
+        self.groupBox_5.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
+        self.groupBox_6.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
+        self.groupBox_10.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
+
+        # Remove previously set specific styles for main content areas (will use default)
+        self.groupBox_8.setStyleSheet("") # Reset to use default
+        self.groupBox_201.setStyleSheet("") # Reset to use default
+        self.chart_placeholder_2.setStyleSheet("") # Reset to use default
+        self.chart_placeholder_3.setStyleSheet("") # Reset to use default
+
+        # Keep splitter style
         self.splitter.setStyleSheet("""
             QSplitter::handle {
                 background: rgba(65, 173, 255, 0.5);
-                margin: 2px;
             }
+            QSplitter::handle:horizontal {
+                 width: 2px;
+                 margin: 2px 0;
+             }
         """)
 
     def retranslateUi(self, mainWindow):
