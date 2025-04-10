@@ -57,11 +57,12 @@ class DetThread(QThread):
         self.jump_out = False                  # 跳出循环标志
         self.is_continue = True                # 继续/暂停标志
         self.percent_length = 1000             # 进度条长度
-        self.rate_check = True                 # 是否启用延迟
-        self.rate = 100                        # 延迟速率
         self.save_fold = './result'            # 保存结果的文件夹路径
         self.play_speed = 1.0
         self.current_frame = 0
+        self.seek_frame = -1  # Add attribute for seeking
+        self.original_fps = 25.0  # Add attribute for original FPS, default 25
+        self.vid_cap = None  # Initialize vid_cap
 
     @torch.no_grad()
     def run(self,
@@ -122,15 +123,16 @@ class DetThread(QThread):
                     next(model.parameters())))  # run once
             count = 0
             jump_count = 0
-            start_time = time.time()
+            self.current_frame = 0  # Reset frame count on run start
             dataset = iter(dataset)
 
             while True:
                 if self.jump_out:
-                    self.vid_cap.release()
+                    if self.vid_cap:  # Release capture object if it exists
+                        self.vid_cap.release()
                     self.send_percent.emit(0)
                     self.send_msg.emit('Stop')
-                    if hasattr(self, 'out'):
+                    if hasattr(self, 'out') and self.out:  # Check if 'out' exists before releasing
                         self.out.release()
                     break
                 # change model
@@ -153,21 +155,78 @@ class DetThread(QThread):
                             next(model.parameters())))  # run once
                     self.current_weight = self.weights
                 if self.is_continue:
-                    path, img, im0s, self.vid_cap = next(dataset)
-                    # jump_count += 1
-                    # if jump_count % 5 != 0:
-                    #     continue
+                    # --- Seeking Logic ---
+                    if self.seek_frame != -1:
+                        if self.vid_cap:
+                            # Seek to the requested frame
+                            self.vid_cap.set(cv2.CAP_PROP_POS_FRAMES, self.seek_frame)
+                            count = self.seek_frame  # Update frame counter to match seek position
+                            print(f"Seeking to frame: {self.seek_frame}")
+                        else:
+                            print("Warning: Cannot seek, video capture object not available.")
+                        self.seek_frame = -1  # Reset seek request
+                        # We need to fetch the next frame after seeking
+                        try:
+                            path, img, im0s, vid_cap_ref = next(dataset)
+                            if vid_cap_ref:  # Store the capture object if returned by dataset
+                                self.vid_cap = vid_cap_ref
+                        except StopIteration:
+                            print("End of video reached after seek.")
+                            self.jump_out = True  # Stop if end of video
+                            continue
+                        except Exception as e:
+                            print(f"Error fetching frame after seek: {e}")
+                            self.jump_out = True  # Stop on error
+                            continue
+
+                    # --- Frame Fetching & FPS Setup ---
+                    frame_start_time = time.time()  # Record time before processing
+                    try:
+                        path, img, im0s, vid_cap_ref = next(dataset)
+                        if vid_cap_ref:  # Store the capture object if returned by dataset
+                            self.vid_cap = vid_cap_ref
+                            # Get original FPS once
+                            if count == 0 and self.vid_cap.isOpened():  # Check if opened
+                                fps_read = self.vid_cap.get(cv2.CAP_PROP_FPS)
+                                if fps_read and fps_read > 0:
+                                    self.original_fps = fps_read
+                                    print(f"Original video FPS: {self.original_fps}")
+                                else:
+                                    print(f"Warning: Could not read valid FPS (read: {fps_read}), using default {self.original_fps}")
+                                    self.original_fps = 25.0  # Fallback default
+
+                    except StopIteration:
+                        print("End of video reached.")
+                        self.send_percent.emit(self.percent_length)  # Ensure progress bar reaches end
+                        self.send_msg.emit('已完成')
+                        if hasattr(self, 'out') and self.out:
+                            self.out.release()
+                        self.jump_out = True  # Signal to stop the loop
+                        continue  # Skip rest of the loop
+                    except Exception as e:
+                        print(f"Error fetching next frame: {e}")
+                        self.send_msg.emit(f'Error: {e}')
+                        self.jump_out = True  # Signal to stop the loop
+                        continue  # Skip rest of the loop
+
                     count += 1
-                    if count % 30 == 0 and count >= 30:
-                        fps = int(30/(time.time()-start_time))
-                        self.send_fps.emit('fps：'+str(fps))
-                        start_time = time.time()
-                    if self.vid_cap:
-                        percent = int(
-                            count/self.vid_cap.get(cv2.CAP_PROP_FRAME_COUNT)*self.percent_length)
-                        self.send_percent.emit(percent)
-                    else:
-                        percent = self.percent_length
+                    self.current_frame = count  # Update internal frame count
+
+                    # Calculate and emit progress percentage
+                    if self.vid_cap and self.vid_cap.isOpened():
+                        total_frames = int(self.vid_cap.get(cv2.CAP_PROP_FRAME_COUNT))
+                        if total_frames > 0:
+                            percent = int((count / total_frames) * self.percent_length)
+                            self.send_percent.emit(percent)
+                        else:  # Handle case where total frames is 0 or unavailable
+                            # Maybe estimate based on time for streams? Or just show indeterminate.
+                            # For now, don't update percentage if total_frames is invalid.
+                            pass
+                    else:  # Handle non-video sources (images, webcam)
+                        # For single images or webcam, progress might not be meaningful
+                        # Maybe set to max immediately for images?
+                        if not isinstance(dataset, (LoadWebcam)):  # If it's not webcam (likely images)
+                            self.send_percent.emit(self.percent_length)
 
                     statistic_dic = {name: 0 for name in names}
                     img = torch.from_numpy(img).to(device)
@@ -190,7 +249,7 @@ class DetThread(QThread):
                             # Rescale boxes from img_size to im0 size
                             det[:, :4] = scale_coords(
                                 img.shape[2:], det[:, :4], im0.shape).round()
-                            det = det[det[:, 5] == 0]#只检测人
+                            det = det[det[:, 5] == 0]  # Filter for persons only (class 0)
                             # Write results
                             for *xyxy, conf, cls in reversed(det):
                                 c = int(cls)  # integer class
@@ -200,49 +259,104 @@ class DetThread(QThread):
                                 annotator.box_label(
                                     xyxy, label, color=colors(c, True))
 
-                    if self.rate_check:
-                        time.sleep(1/self.rate)
-                    im0 = annotator.result()
-                    self.send_img.emit(im0)
-                    self.send_raw.emit(im0s if isinstance(
-                        im0s, np.ndarray) else im0s[0])
+                    im0_processed = annotator.result()  # Get processed image
+
+                    # --- Emit Signals ---
+                    self.send_img.emit(im0_processed)  # Send processed image
+                    # Ensure im0s is the correct raw frame (handle potential list from dataset)
+                    raw_frame_to_send = im0s[0] if isinstance(im0s, list) else im0s
+                    if isinstance(raw_frame_to_send, np.ndarray):
+                        self.send_raw.emit(raw_frame_to_send)  # Send raw image
                     self.send_statistic.emit(statistic_dic)
+
+                    # --- Save Logic ---
                     if self.save_fold:
                         os.makedirs(self.save_fold, exist_ok=True)
-                        if self.vid_cap is None:
+                        if self.vid_cap is None or not isinstance(dataset, (LoadImages, LoadWebcam)):  # Save images
                             save_path = os.path.join(self.save_fold,
                                                      time.strftime('%Y_%m_%d_%H_%M_%S',
                                                                    time.localtime()) + '.jpg')
-                            cv2.imwrite(save_path, im0)
-                        else:
-                            if count == 1:
-                                ori_fps = int(
-                                    self.vid_cap.get(cv2.CAP_PROP_FPS))
-                                if ori_fps == 0:
-                                    ori_fps = 25
-                                # width = int(self.vid_cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-                                # height = int(self.vid_cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-                                width, height = im0.shape[1], im0.shape[0]
-                                save_path = os.path.join(self.save_fold, time.strftime(
-                                    '%Y_%m_%d_%H_%M_%S', time.localtime()) + '.mp4')
-                                self.out = cv2.VideoWriter(save_path, cv2.VideoWriter_fourcc(*"mp4v"), ori_fps,
-                                                           (width, height))
-                            self.out.write(im0)
-                    if percent == self.percent_length:
-                        print(count)
-                        self.send_percent.emit(0)
-                        self.send_msg.emit('已完成')
-                        if hasattr(self, 'out'):
-                            self.out.release()
-                        break
+                            cv2.imwrite(save_path, im0_processed)
+                        else:  # Save video frame
+                            if count == 1:  # Setup writer on first frame
+                                # Use FPS from video if available, else default
+                                save_fps = self.original_fps if self.original_fps > 0 else 25
+                                # ... get width/height from im0_processed ...
+                                width, height = im0_processed.shape[1], im0_processed.shape[0]
+                                # ... setup self.out ...
+                                self.out = cv2.VideoWriter(os.path.join(self.save_fold, time.strftime(
+                                    '%Y_%m_%d_%H_%M_%S', time.localtime()) + '.mp4'), cv2.VideoWriter_fourcc(*"mp4v"), save_fps, (width, height))
+                            if hasattr(self, 'out') and self.out:  # Check if writer exists
+                                self.out.write(im0_processed)  # Write processed frame
+
+                    # --- Playback Speed Control ---
+                    if self.vid_cap and self.original_fps > 0 and self.play_speed > 0:
+                        target_duration = (1.0 / self.original_fps) / self.play_speed
+                        processing_time = time.time() - frame_start_time
+                        sleep_duration = max(0, target_duration - processing_time)
+                        time.sleep(sleep_duration)
+
+                else:  # if not self.is_continue (paused)
+                    time.sleep(0.1)  # Prevent busy-waiting when paused
+
+            # --- Cleanup after loop exit ---
+            print("Detection thread finished.")
+            if self.vid_cap:
+                self.vid_cap.release()
+            if hasattr(self, 'out') and self.out:
+                self.out.release()
 
         except Exception as e:
             self.send_msg.emit('%s' % e)
 
     def process_frame(self, frame):
-        # 在这里添加帧处理逻辑
-        # 例如：目标检测、图像处理等
-        return frame
+        """处理视频帧并返回处理后的帧"""
+        try:
+            # 使用当前加载的模型进行推理
+            device = select_device('')
+            model = attempt_load(self.weights, map_location=device)
+            imgsz = 640
+            
+            # 预处理图像
+            img = frame.copy()
+            img_size = img.shape[:2]
+            img = cv2.resize(img, (imgsz, imgsz))
+            img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR to RGB, HWC to CHW
+            img = np.ascontiguousarray(img)
+            img = torch.from_numpy(img).to(device)
+            img = img.float() / 255.0
+            if img.ndimension() == 3:
+                img = img.unsqueeze(0)
+            
+            # 推理
+            pred = model(img)[0]
+            
+            # 应用NMS
+            pred = non_max_suppression(
+                pred, self.conf_thres, self.iou_thres, None, False)
+            
+            # 处理检测结果
+            for i, det in enumerate(pred):
+                im0 = frame.copy()
+                names = model.module.names if hasattr(model, 'module') else model.names
+                annotator = Annotator(im0, line_width=3, example=str(names))
+                
+                if len(det):
+                    # 将检测框从模型输入尺寸缩放到原始图像尺寸
+                    det[:, :4] = scale_coords(img.shape[2:], det[:, :4], im0.shape).round()
+                    
+                    # 绘制检测结果
+                    for *xyxy, conf, cls in reversed(det):
+                        c = int(cls)
+                        label = f'{names[c]} {conf:.2f}'
+                        annotator.box_label(xyxy, label, color=colors(c, True))
+                
+                return annotator.result()
+            
+            return frame
+        except Exception as e:
+            print(f"处理帧时出错: {e}")
+            return frame
 
 
 class MainWindow(QMainWindow, Ui_mainWindow):
@@ -353,10 +467,19 @@ class MainWindow(QMainWindow, Ui_mainWindow):
             self.comboBox.addItems(self.pt_list)
 
     def is_save(self):
+        """设置是否自动保存结果以及保存位置"""
         if self.saveCheckBox.isChecked():
-            self.det_thread.save_fold = './result'
+            # 让用户选择保存路径
+            save_path = QFileDialog.getExistingDirectory(self, "选择保存结果的文件夹", "./")
+            if save_path:
+                self.det_thread.save_fold = save_path
+                self.statistic_msg(f'结果将保存到: {save_path}')
+            else:
+                self.det_thread.save_fold = './result'
+                self.statistic_msg(f'结果将保存到默认路径: ./result')
         else:
             self.det_thread.save_fold = None
+            self.statistic_msg('关闭自动保存')
 
     def checkrate(self):
         if self.checkBox.isChecked():
@@ -447,13 +570,38 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         name, _ = QFileDialog.getOpenFileName(self, 'Video/image', open_fold, "Pic File(*.mp4 *.mkv *.avi *.flv "
                                               "*.jpg *.png)")
         if name:
+            # 先停止当前视频
+            self.stop()
+            
+            # 重置之前的视频数据
+            if hasattr(self.det_thread, 'vid_cap') and self.det_thread.vid_cap:
+                self.det_thread.vid_cap.release()
+            
+            if hasattr(self.det_thread, 'out') and self.det_thread.out:
+                self.det_thread.out.release()
+            
+            # 清空显示
+            self.raw_video.clear()
+            self.out_video.clear()
+            self.resultWidget.clear()
+            
+            # 更新视频路径
+            self.video_path = name
             self.det_thread.source = name
+            
+            # 获取视频信息（用于进度条）
+            if name.endswith(('.mp4', '.mkv', '.avi', '.flv')):
+                cap = cv2.VideoCapture(name)
+                self.frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+                self.fps = cap.get(cv2.CAP_PROP_FPS)
+                cap.release()
+            
             self.statistic_msg('Loaded file：{}'.format(os.path.basename(name)))
             config['open_fold'] = os.path.dirname(name)
             config_json = json.dumps(config, ensure_ascii=False, indent=2)
             with open(config_file, 'w', encoding='utf-8') as f:
                 f.write(config_json)
-            self.stop()
+            
             # 自动开始运行
             self.runButton.setChecked(True)
             self.run_or_continue()
@@ -585,15 +733,41 @@ class MainWindow(QMainWindow, Ui_mainWindow):
     def on_progress_released(self):
         if not self.video_path:
             return
-            
+
+        # Get total frame count from DetThread if available
+        total_frames = 0
+        if self.det_thread and hasattr(self.det_thread, 'vid_cap') and self.det_thread.vid_cap:
+            try:
+                 total_frames = int(self.det_thread.vid_cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            except Exception as e:
+                 print(f"Error getting total frames: {e}")
+        elif hasattr(self, 'frame_count') and self.frame_count > 0:
+             total_frames = self.frame_count # Fallback to value stored in MainWindow
+
+        if total_frames <= 0:
+            print("Cannot seek: Total frame count not available.")
+            # Optionally resume play without seeking if it was paused
+            # if self.is_playing and not self.det_thread.is_continue:
+            #    self.det_thread.is_continue = True
+            return
+
         value = self.progressBar.value()
-        frame_pos = int(value * self.frame_count / 1000)
-        self.current_frame = frame_pos
-        
-        if self.is_playing:
-            self.det_thread.current_frame = frame_pos
-            self.det_thread.is_continue = True
-            
+        # Calculate target frame based on progress bar max value (which is percent_length)
+        frame_pos = int(value * total_frames / self.det_thread.percent_length)
+
+        print(f"Progress bar released. Value: {value}, TotalFrames: {total_frames}, TargetFrame: {frame_pos}")
+
+        # Set the seek_frame attribute in the detection thread
+        self.det_thread.seek_frame = frame_pos
+
+        # If it was playing, ensure it continues after seeking
+        # The thread will handle continuing after the seek operation completes
+        if self.is_playing and not self.det_thread.is_continue:
+             # We might want to set is_continue=True immediately,
+             # but the thread handles this internally after seek now.
+             print("Requesting seek and continuing play...")
+             self.det_thread.is_continue = True # Tell thread to continue after seek
+
     def update_progress(self, value):
         self.progressBar.setValue(value)
         
@@ -602,43 +776,76 @@ class MainWindow(QMainWindow, Ui_mainWindow):
         self.fps_label.setText(f"FPS: {fps:.1f}")
         
     def export_video(self):
-        if not self.video_path or not self.det_thread.out_img:
+        """导出处理后的视频到用户指定位置"""
+        if not self.video_path:
+            QMessageBox.warning(self, "警告", "请先导入视频文件!")
             return
             
         file_path, _ = QFileDialog.getSaveFileName(
             self,
             "导出视频",
-            "",
+            os.path.join(os.getcwd(), "export_" + os.path.basename(self.video_path)),
             "Video Files (*.mp4 *.avi *.mkv)"
         )
         
         if file_path:
-            # 获取原始视频的帧率和分辨率
-            cap = cv2.VideoCapture(self.video_path)
-            fps = cap.get(cv2.CAP_PROP_FPS)
-            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            cap.release()
-            
-            # 创建视频写入器
-            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            out = cv2.VideoWriter(file_path, fourcc, fps, (width, height))
-            
-            # 重新处理视频并保存
-            cap = cv2.VideoCapture(self.video_path)
-            while cap.isOpened():
-                ret, frame = cap.read()
-                if not ret:
-                    break
-                    
-                # 处理帧
-                processed_frame = self.det_thread.process_frame(frame)
-                out.write(processed_frame)
+            try:
+                # 获取原始视频的帧率和分辨率
+                cap = cv2.VideoCapture(self.video_path)
+                fps = cap.get(cv2.CAP_PROP_FPS)
+                width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+                height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
                 
-            cap.release()
-            out.release()
-            
-            QMessageBox.information(self, "提示", "视频导出完成！")
+                # 创建进度消息框
+                progress_dlg = QMessageBox(self)
+                progress_dlg.setWindowTitle("导出进度")
+                progress_dlg.setText("正在导出视频，请稍候...")
+                progress_dlg.setStandardButtons(QMessageBox.Cancel)
+                progress_dlg.setModal(False)
+                progress_dlg.show()
+                
+                # 创建视频写入器
+                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                out = cv2.VideoWriter(file_path, fourcc, fps, (width, height))
+                
+                # 重新处理视频并保存
+                processed_frames = 0
+                QApplication.processEvents()  # 更新UI
+                
+                while cap.isOpened():
+                    ret, frame = cap.read()
+                    if not ret:
+                        break
+                        
+                    # 处理帧
+                    processed_frame = self.det_thread.process_frame(frame)
+                    out.write(processed_frame)
+                    
+                    # 更新进度
+                    processed_frames += 1
+                    if processed_frames % 10 == 0:  # 每10帧更新一次进度
+                        progress_percent = int(processed_frames / frame_count * 100)
+                        progress_dlg.setText(f"正在导出视频: {progress_percent}% ({processed_frames}/{frame_count})")
+                        QApplication.processEvents()  # 更新UI
+                        
+                        # 检查是否取消
+                        if progress_dlg.clickedButton() == progress_dlg.button(QMessageBox.Cancel):
+                            break
+                
+                cap.release()
+                out.release()
+                progress_dlg.close()
+                
+                # 完成消息
+                if processed_frames >= frame_count - 10:  # 容许几帧的误差
+                    QMessageBox.information(self, "提示", f"视频导出完成!\n保存路径: {file_path}")
+                else:
+                    QMessageBox.warning(self, "警告", f"导出被取消，已完成 {processed_frames}/{frame_count} 帧")
+                    
+            except Exception as e:
+                QMessageBox.critical(self, "错误", f"导出视频时发生错误: {str(e)}")
+                print(f"导出错误: {e}")
 
 
 if __name__ == "__main__":
