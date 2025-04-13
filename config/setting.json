@@ -1,7 +1,7 @@
 {
-  "iou": 0.28,
-  "conf": 0.4,
+  "iou": 0.38,
+  "conf": 0.42,
   "rate": 7,
-  "check": 2,
+  "check": 0,
   "savecheck": 0
 }
