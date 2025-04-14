@@ -51,13 +51,6 @@ class DetThread(QThread):
 
     def __init__(self):
         super(DetThread, self).__init__()
-        # 发送信号
-        self.send_img = pyqtSignal(np.ndarray)
-        self.send_raw = pyqtSignal(np.ndarray)
-        self.send_statistic = pyqtSignal(dict)
-        self.send_msg = pyqtSignal(str)
-        self.send_percent = pyqtSignal(int)
-        
         # 初始化变量
         self.mode = 0
         self.conf_thres = 0.25  # 置信度阈值
@@ -216,48 +209,17 @@ class DetThread(QThread):
         """加载深度学习去烟模型"""
         try:
             import torch
-            import torch.nn as nn
-            import torch.nn.functional as F
             
-            # 简化版轻量级去烟网络
-            class LightDehazeNet(nn.Module):
-                def __init__(self):
-                    super(LightDehazeNet, self).__init__()
-                    # 编码器
-                    self.encoder = nn.Sequential(
-                        nn.Conv2d(3, 16, kernel_size=3, padding=1),
-                        nn.ReLU(inplace=True),
-                        nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1),
-                        nn.ReLU(inplace=True),
-                        nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1),
-                        nn.ReLU(inplace=True)
-                    )
-                    # 解码器
-                    self.decoder = nn.Sequential(
-                        nn.ConvTranspose2d(64, 32, kernel_size=3, stride=2, padding=1, output_padding=1),
-                        nn.ReLU(inplace=True),
-                        nn.ConvTranspose2d(32, 16, kernel_size=3, stride=2, padding=1, output_padding=1),
-                        nn.ReLU(inplace=True),
-                        nn.Conv2d(16, 3, kernel_size=3, padding=1),
-                        nn.Sigmoid()
-                    )
-                    
-                def forward(self, x):
-                    features = self.encoder(x)
-                    out = self.decoder(features)
-                    return out
+            # 直接加载预训练模型
+            model_path = 'dehaze_model/Epoch99.pth'
+            if not os.path.exists(model_path):
+                self.send_msg.emit(f"去烟模型文件不存在: {model_path}")
+                self.dl_dehaze_available = False
+                return False
             
-            # 创建模型实例
-            self.dehaze_model = LightDehazeNet()
+            # 加载整个模型
+            self.dehaze_model = torch.load(model_path, map_location='cpu')
             
-            # 如果存在预训练权重则加载
-            model_path = 'dehaze_model/light_dehaze_net.pth'
-            if os.path.exists(model_path):
-                self.dehaze_model.load_state_dict(torch.load(model_path, map_location='cpu'))
-                print("成功加载去烟模型权重")
-            else:
-                print("未找到预训练去烟模型，将使用未训练的模型")
-                
             # 设置为评估模式
             self.dehaze_model.eval()
             
@@ -266,7 +228,9 @@ class DetThread(QThread):
             self.dehaze_model = self.dehaze_model.to(self.device)
             
             self.dl_dehaze_available = True
+            self.send_msg.emit(f"去烟模型加载成功 (设备: {self.device})")
             print(f"深度学习去烟模型已加载到 {self.device}")
+            return True
             
         except Exception as e:
             self.dl_dehaze_available = False
