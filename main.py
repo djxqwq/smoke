@@ -36,6 +36,7 @@ from PyQt5 import QtCore, QtWidgets # Ensure QtWidgets is imported for findChild
 
 
 class DetThread(QThread):
+    # 将信号定义为类变量
     send_img = pyqtSignal(np.ndarray)
     send_raw = pyqtSignal(np.ndarray)
     send_statistic = pyqtSignal(dict)
@@ -50,26 +51,58 @@ class DetThread(QThread):
 
     def __init__(self):
         super(DetThread, self).__init__()
-        self.weights = './yolov5s.pt'          # 模型权重文件路径
-        self.current_weight = './yolov5s.pt'   # 当前使用的模型权重文件路径
-        self.source = '0'                      # Main data source (e.g., infrared)
-        self.source_thermal = None             # Secondary data source (e.g., thermal)
-        self.input_mode = 0                    # 0: Dual File, 1: Infrared File, 2: Thermal File
-        self.conf_thres = 0.25                 # 置信度阈值
-        self.iou_thres = 0.45                  # IOU阈值
-        self.jump_out = False                  # 跳出循环标志
-        self.is_continue = True                # 继续/暂停标志
-        self.percent_length = 1000             # 进度条长度
-        self.save_fold = './result'            # 保存结果的文件夹路径
+        # 发送信号
+        self.send_img = pyqtSignal(np.ndarray)
+        self.send_raw = pyqtSignal(np.ndarray)
+        self.send_statistic = pyqtSignal(dict)
+        self.send_msg = pyqtSignal(str)
+        self.send_percent = pyqtSignal(int)
+        
+        # 初始化变量
+        self.mode = 0
+        self.conf_thres = 0.25  # 置信度阈值
+        self.iou_thres = 0.45  # IoU阈值
+        self.is_continue = True
+        self.jump_out = False
+        self.rate_check = True
+        self.percent_length = 1000
+        self.rate = 1
+        self.save_fold = True
+        
+        # 输入模式和状态
+        self.input_mode = 0  # 0:双路文件, 1:红外文件, 2:热成像文件
+        self.infrared_file = None
+        self.thermal_file = None
+        self.use_camera = False
+        self.use_rtsp = False
+        self.use_video = False
         self.play_speed = 1.0
+        
+        # 检测相关设置
+        self.weights = 'yolov5s.pt'
+        self.current_weight = ''
+        self.exists = False
+        self.model = None
+        self.half = True
+        self.img_size = 640
+        self.device = '0'
+        
+        # 去烟相关设置
+        self.dehaze_enabled = False
+        self.dl_dehaze_available = False
+        
+        # 初始化去烟深度学习模型
+        try:
+            self.load_dehaze_model()
+        except Exception as e:
+            print(f"初始化去烟模型时出错: {e}")
+            self.dl_dehaze_available = False
+        
+        # 线程控制变量
         self.current_frame = 0
-        self.seek_frame = -1
-        self.original_fps = 25.0
-        self.vid_cap = None         # VideoCapture for main source
-        self.vid_cap_thermal = None # VideoCapture for thermal source
-        self.enable_dehazing = False
-        self.rate = 10 # Delay rate (example, needs proper setting)
-        self.rate_check = False # Delay enabled flag
+        self.seek_frame = -1              # 跳转帧
+        self.enable_dehazing = False      # 除雾状态
+        self.original_fps = 25.0          # 原始视频帧率
 
     def dehaze(self, image):
         """实现基于暗通道先验的改进除雾算法
@@ -158,17 +191,7 @@ class DetThread(QThread):
             return image
     
     def guided_filter(self, I, p, r, eps):
-        """导向滤波，用于优化透射率图
-        
-        Args:
-            I: 导向图像（通常为原图的灰度版本）
-            p: 需要滤波的图像（通常为待优化的透射率图）
-            r: 窗口半径
-            eps: 正则化参数
-            
-        Returns:
-            优化后的透射率图
-        """
+        """导向滤波算法，用于优化透射率图"""
         h, w = I.shape
         N = cv2.boxFilter(np.ones((h, w)), -1, (r, r))
         
@@ -188,7 +211,165 @@ class DetThread(QThread):
         
         q = meanA * I + meanB
         return q
+        
+    def load_dehaze_model(self):
+        """加载深度学习去烟模型"""
+        try:
+            import torch
+            import torch.nn as nn
+            import torch.nn.functional as F
+            
+            # 简化版轻量级去烟网络
+            class LightDehazeNet(nn.Module):
+                def __init__(self):
+                    super(LightDehazeNet, self).__init__()
+                    # 编码器
+                    self.encoder = nn.Sequential(
+                        nn.Conv2d(3, 16, kernel_size=3, padding=1),
+                        nn.ReLU(inplace=True),
+                        nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1),
+                        nn.ReLU(inplace=True),
+                        nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1),
+                        nn.ReLU(inplace=True)
+                    )
+                    # 解码器
+                    self.decoder = nn.Sequential(
+                        nn.ConvTranspose2d(64, 32, kernel_size=3, stride=2, padding=1, output_padding=1),
+                        nn.ReLU(inplace=True),
+                        nn.ConvTranspose2d(32, 16, kernel_size=3, stride=2, padding=1, output_padding=1),
+                        nn.ReLU(inplace=True),
+                        nn.Conv2d(16, 3, kernel_size=3, padding=1),
+                        nn.Sigmoid()
+                    )
+                    
+                def forward(self, x):
+                    features = self.encoder(x)
+                    out = self.decoder(features)
+                    return out
+            
+            # 创建模型实例
+            self.dehaze_model = LightDehazeNet()
+            
+            # 如果存在预训练权重则加载
+            model_path = 'dehaze_model/light_dehaze_net.pth'
+            if os.path.exists(model_path):
+                self.dehaze_model.load_state_dict(torch.load(model_path, map_location='cpu'))
+                print("成功加载去烟模型权重")
+            else:
+                print("未找到预训练去烟模型，将使用未训练的模型")
+                
+            # 设置为评估模式
+            self.dehaze_model.eval()
+            
+            # 移至适当设备
+            self.device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+            self.dehaze_model = self.dehaze_model.to(self.device)
+            
+            self.dl_dehaze_available = True
+            print(f"深度学习去烟模型已加载到 {self.device}")
+            
+        except Exception as e:
+            self.dl_dehaze_available = False
+            print(f"加载深度学习去烟模型失败: {e}")
+            print("将仅使用物理模型进行去烟")
 
+    def dl_dehaze(self, image):
+        """使用深度学习模型进行去烟"""
+        if not hasattr(self, 'dl_dehaze_available') or not self.dl_dehaze_available:
+            # 如果深度学习模型不可用，返回原图
+            return image
+        
+        try:
+            import torch
+            import torchvision.transforms as transforms
+            
+            # 预处理图像
+            transform = transforms.Compose([
+                transforms.ToTensor(),
+            ])
+            
+            # 转换为RGB格式 (如果是BGR)
+            if len(image.shape) == 3 and image.shape[2] == 3:
+                image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            else:
+                image_rgb = image
+                
+            # 转换为张量
+            with torch.no_grad():
+                input_tensor = transform(image_rgb).unsqueeze(0).to(self.device)
+                
+                # 推理
+                output_tensor = self.dehaze_model(input_tensor)
+                
+                # 后处理
+                output_np = output_tensor.squeeze().mul(255).clamp(0, 255).cpu().numpy().transpose(1, 2, 0).astype(np.uint8)
+                
+                # 转回BGR格式 (如果需要)
+                if len(image.shape) == 3 and image.shape[2] == 3:
+                    output_np = cv2.cvtColor(output_np, cv2.COLOR_RGB2BGR)
+                    
+            return output_np
+        
+        except Exception as e:
+            print(f"深度学习去烟处理出错: {e}")
+            return image
+
+    def calculate_clarity(self, image):
+        """计算图像清晰度指标 (梯度幅值平均值)"""
+        if len(image.shape) == 3:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        else:
+            gray = image
+        
+        # 使用Sobel算子计算梯度
+        grad_x = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
+        grad_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
+        
+        # 计算梯度幅值
+        grad_mag = cv2.magnitude(grad_x, grad_y)
+        
+        # 计算平均梯度幅值作为清晰度指标
+        clarity = np.mean(grad_mag)
+        
+        return clarity
+
+    def hybrid_dehaze(self, image):
+        """混合去烟算法 - 结合物理模型和深度学习"""
+        start_time = time.time()
+        
+        # 1. 使用物理模型 (DCP) 进行去烟
+        dcp_result = self.dehaze(image)
+        
+        # 2. 使用深度学习模型进行去烟
+        dl_result = self.dl_dehaze(image)
+        
+        # 3. 基于质量评估进行自适应融合
+        if hasattr(self, 'dl_dehaze_available') and self.dl_dehaze_available:
+            # 计算两种结果的清晰度指标
+            dcp_clarity = self.calculate_clarity(dcp_result)
+            dl_clarity = self.calculate_clarity(dl_result)
+            
+            # 根据清晰度加权融合
+            total_clarity = dcp_clarity + dl_clarity
+            if total_clarity > 0:
+                dcp_weight = dcp_clarity / total_clarity
+                dl_weight = dl_clarity / total_clarity
+            else:
+                dcp_weight = dl_weight = 0.5
+            
+            # 融合结果
+            result = cv2.addWeighted(dcp_result, dcp_weight, dl_result, dl_weight, 0)
+        else:
+            # 如果深度学习模型不可用，直接使用物理模型结果
+            result = dcp_result
+        
+        # 检查执行时间
+        process_time = (time.time() - start_time) * 1000  # 转换为毫秒
+        if process_time > 100:
+            print(f"警告: 去烟处理时间 ({process_time:.2f}ms) 超过100ms目标")
+        
+        return result
+    
     @torch.no_grad()
     def run(self,
             imgsz=640,  # inference size (pixels)
@@ -363,7 +544,7 @@ class DetThread(QThread):
                 if self.enable_dehazing:
                     # Assume dehazing is applied to the main source (IR)
                     if ret_main and im0s_main is not None:
-                         im0s_dehazed = self.dehaze(im0s_main)
+                         im0s_dehazed = self.hybrid_dehaze(im0s_main)
                     else:
                          im0s_dehazed = im0s_main # Use original if dehazing fails
 
@@ -484,7 +665,7 @@ class DetThread(QThread):
             if self.vid_cap_thermal:
                 self.vid_cap_thermal.release()
                 print("Thermal video capture released.")
-            if self.out:
+            if hasattr(self, 'out') and self.out:
                 self.out.release()
                 print("Video writer released.")
             print("Detection thread finished.")
@@ -501,59 +682,83 @@ class DetThread(QThread):
                  self.send_msg.emit('停止') # Ensure UI knows it stopped
 
     def process_frame(self, frame):
-        """处理视频帧并返回处理后的帧"""
+        """处理单帧图像，应用去烟和检测"""
         try:
-            # 使用当前加载的模型进行推理
-            device = select_device('')
-            model = attempt_load(self.weights, map_location=device)
-            imgsz = 640
+            # 应用去烟算法（如果启用）
+            if self.dehaze_enabled:
+                # 使用混合去烟算法
+                frame_dehazed = self.hybrid_dehaze(frame)
+            else:
+                frame_dehazed = frame
             
-            # 预处理图像
-            img = frame.copy()
-            img_size = img.shape[:2]
-            img = cv2.resize(img, (imgsz, imgsz))
-            img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR to RGB, HWC to CHW
-            img = np.ascontiguousarray(img)
-            img = torch.from_numpy(img).to(device)
-            img = img.float() / 255.0
-            if img.ndimension() == 3:
-                img = img.unsqueeze(0)
-            
-            # 推理
-            pred = model(img)[0]
-            
-            # 应用NMS
-            pred = non_max_suppression(
-                pred, self.conf_thres, self.iou_thres, None, False)
-            
-            # 处理检测结果
-            for i, det in enumerate(pred):
-                im0 = frame.copy()
-                names = model.module.names if hasattr(model, 'module') else model.names
-                annotator = Annotator(im0, line_width=3, example=str(names))
+            # 执行目标检测
+            if self.model is not None:
+                # 准备图像
+                img = letterbox(frame_dehazed, new_shape=self.img_size)[0]
+                img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR to RGB, to 3x416x416
+                img = np.ascontiguousarray(img)
+                img = torch.from_numpy(img).to(self.device)
+                img = img.half() if self.half else img.float()  # uint8 to fp16/32
+                img /= 255.0  # 0 - 255 to 0.0 - 1.0
+                if img.ndimension() == 3:
+                    img = img.unsqueeze(0)
                 
+                # 推理
+                pred = self.model(img, augment=False)[0]
+                
+                # NMS
+                pred = non_max_suppression(pred, self.conf_thres, self.iou_thres, classes=None, agnostic=False)
+                
+                # 处理检测结果
+                det = pred[0]
+                
+                # 检测结果绘制到原始图像上
                 if len(det):
-                    # 将检测框从模型输入尺寸缩放到原始图像尺寸
-                    det[:, :4] = scale_coords(img.shape[2:], det[:, :4], im0.shape).round()
+                    # 缩放坐标到原始图像大小
+                    det[:, :4] = scale_coords(img.shape[2:], det[:, :4], frame_dehazed.shape).round()
                     
-                    # 绘制检测结果
+                    # 初始化结果统计
+                    results_dict = {'person': 0, 'other': 0}
+                    
+                    # 绘制检测框和标签
                     for *xyxy, conf, cls in reversed(det):
-                        c = int(cls)
-                        label = f'{names[c]} {conf:.2f}'
-                        annotator.box_label(xyxy, label, color=colors(c, True))
-                
-                return annotator.result()
+                        label = f'person {conf:.2f}' if int(cls) == 0 else f'other {conf:.2f}'
+                        # 更新统计
+                        if int(cls) == 0:  # person类
+                            results_dict['person'] += 1
+                        else:
+                            results_dict['other'] += 1
+                        
+                        # 绘制检测框
+                        plot_one_box(xyxy, frame_dehazed, label=label, color=(0, 255, 0), line_thickness=2)
+                    
+                    # 发送统计结果
+                    self.send_statistic.emit(results_dict)
+                else:
+                    # 没有检测到目标，发送空统计
+                    self.send_statistic.emit({'person': 0, 'other': 0})
             
-            return frame
+            return frame_dehazed
+            
         except Exception as e:
             print(f"处理帧时出错: {e}")
+            import traceback
+            traceback.print_exc()
             return frame
 
 
 class MainWindow(QMainWindow, DUi_mainWindow):
     def __init__(self, parent=None):
         super(MainWindow, self).__init__(parent)
-        self.setupUi(self)
+        # 初始化UI
+        self.ui = DUi_mainWindow()
+        self.ui.setupUi(self)
+        
+        # 初始化文件路径变量
+        self.infrared_file_path = ''
+        self.thermal_file_path = ''
+        self.output_folder = './output/'
+        
         self.m_flag = False
         self.setWindowFlags(Qt.CustomizeWindowHint | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -562,8 +767,6 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         self.det_thread = DetThread()
         self.load_setting()
 
-        self.infrared_file_path = None
-        self.thermal_file_path = None
         self.source_type = 'file'
         self.det_thread.play_speed = 1.0
         self.is_playing = False
@@ -614,70 +817,82 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         # --- 结束图表替换 ---
 
         # --- Connect Signals ---
-        self.runButton.clicked.connect(self.run_or_continue)
-        self.stopButton.clicked.connect(self.stop)
-        self.exportButton.clicked.connect(self.export_video)
-        self.speedComboBox.currentIndexChanged.connect(lambda: self.change_speed(self.speedComboBox.currentText()))
-        self.infraredBrowseButton.clicked.connect(self.open_infrared_file)
-        self.thermalBrowseButton.clicked.connect(self.open_thermal_file)
+        self.ui.runButton.clicked.connect(self.run_or_continue)
+        self.ui.stopButton.clicked.connect(self.stop)
+        self.ui.exportButton.clicked.connect(self.export_video)
+        # 修复播放速度控制连接
+        self.ui.speedComboBox.currentTextChanged.connect(self.change_speed)
+        self.ui.infraredBrowseButton.clicked.connect(self.open_infrared_file)
+        self.ui.thermalBrowseButton.clicked.connect(self.open_thermal_file)
 
         # Settings connections
-        self.iouSlider.valueChanged.connect(lambda x: self.change_val(x, 'iouSlider'))
-        self.confSlider.valueChanged.connect(lambda x: self.change_val(x, 'confSlider'))
-        self.iouSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'iouSpinBox'))
-        self.confSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'confSpinBox'))
-        self.rateSlider.valueChanged.connect(lambda x: self.change_val(x, 'rateSlider'))
-        self.rateSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'rateSpinBox'))
-        self.checkBox.clicked.connect(self.checkrate)
-        self.saveCheckBox.clicked.connect(self.is_save)
-        self.dehazeCheckBox.stateChanged.connect(self.dehaze_state_changed)
+        self.ui.iouSlider.valueChanged.connect(lambda x: self.change_val(x, 'iouSlider'))
+        self.ui.confSlider.valueChanged.connect(lambda x: self.change_val(x, 'confSlider'))
+        self.ui.iouSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'iouSpinBox'))
+        self.ui.confSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'confSpinBox'))
+        self.ui.rateSlider.valueChanged.connect(lambda x: self.change_val(x, 'rateSlider'))
+        self.ui.rateSpinBox.valueChanged.connect(lambda x: self.change_val(x, 'rateSpinBox'))
+        self.ui.checkBox.clicked.connect(self.checkrate)
+        self.ui.saveCheckBox.clicked.connect(self.is_save)
+        self.ui.dehazeCheckBox.stateChanged.connect(self.dehaze_state_changed)
         
         # Progress bar connections
-        self.progressBar.sliderPressed.connect(self.on_progress_pressed)
-        self.progressBar.sliderReleased.connect(self.on_progress_released)
+        self.ui.progressBar.sliderPressed.connect(self.on_progress_pressed)
+        self.ui.progressBar.sliderReleased.connect(self.on_progress_released)
         
         # Window control connections
-        self.closeButton.clicked.connect(self.closeEvent)
-        self.maxButton.clicked.connect(self.max_or_restore)
-        self.minButton.clicked.connect(self.showMinimized)
+        self.ui.closeButton.clicked.connect(self.closeEvent)
+        self.ui.maxButton.clicked.connect(self.max_or_restore)
+        self.ui.minButton.clicked.connect(self.showMinimized)
         
         # Connect Input Mode ComboBox
-        if hasattr(self, 'inputModeComboBox'):
+        if hasattr(self.ui, 'inputModeComboBox'):
             # 断开之前可能的连接以避免重复
             try:
-                self.inputModeComboBox.currentIndexChanged.disconnect()
+                self.ui.inputModeComboBox.currentIndexChanged.disconnect()
             except:
                 pass
             # 重新连接信号
-            self.inputModeComboBox.currentIndexChanged.connect(self.handle_input_mode_change)
+            self.ui.inputModeComboBox.currentIndexChanged.connect(self.handle_input_mode_change)
             print("输入模式下拉框信号已连接")
 
+        # 创建show_statistic方法并绑定
+        self.show_statistic = self.create_show_statistic_method()
+
         # Connect DetThread signals (excluding plot)
+        self.det_thread.send_img.connect(lambda x: self.show_image(x, self.ui.out_video))
+        self.det_thread.send_raw.connect(lambda x: self.show_image(x, self.ui.infrared_video_label))
+        self.det_thread.send_statistic.connect(self.show_statistic)
         self.det_thread.send_msg.connect(self.show_msg)
-        self.det_thread.raw_img.connect(lambda x: self.show_image(x, self.infrared_video_label))
-        self.det_thread.thermal_raw_img.connect(lambda x: self.show_image(x, self.thermal_video_label))
-        self.det_thread.out_img.connect(lambda x: self.show_image(x, self.out_video))
-        self.det_thread.send_percent.connect(self.update_progress)
-        self.det_thread.send_fps.connect(self.update_fps)
+        self.det_thread.raw_img.connect(lambda x: self.show_image(x, self.ui.infrared_video_label))
+        self.det_thread.thermal_raw_img.connect(lambda x: self.show_image(x, self.ui.thermal_video_label))
+        self.det_thread.out_img.connect(lambda x: self.show_image(x, self.ui.out_video))  # 确保处理后的图像显示在结果区域
+        self.det_thread.send_fps.connect(lambda x: self.ui.fps_label.setText(x))
+        self.det_thread.send_percent.connect(lambda x: self.ui.progressBar.setValue(x))
 
         # Initialize UI elements
-        self.progressBar.setMinimum(0)
-        self.progressBar.setMaximum(self.det_thread.percent_length)
-        self.progressBar.setValue(0)
-        self.exportButton.setEnabled(False)
-        self.stopButton.setEnabled(False)
-        self.infrared_video_label.setText("红外输入")
-        self.thermal_video_label.setText("热成像输入")
-        self.out_video.setText("处理结果")
+        self.ui.progressBar.setMinimum(0)
+        self.ui.progressBar.setMaximum(self.det_thread.percent_length)
+        self.ui.progressBar.setValue(0)
+        self.ui.exportButton.setEnabled(False)
+        self.ui.stopButton.setEnabled(False)
+        self.ui.infrared_video_label.setText("红外输入")
+        self.ui.thermal_video_label.setText("热成像输入")
+        self.ui.out_video.setText("处理结果")
+        
+        # 设置视频区域初始透明度
+        for video_label in [self.ui.infrared_video_label, self.ui.thermal_video_label, self.ui.out_video]:
+            video_label.setStyleSheet("border: 1px solid rgba(65, 173, 255, 0.6); background-color: rgba(0, 0, 0, 0.2);")
+        print("初始化视频区域透明度")
 
         # 初始化输入模式下拉框
-        if hasattr(self, 'inputModeComboBox'):
-            self.inputModeComboBox.clear()
-            self.inputModeComboBox.addItem("双路文件")
-            self.inputModeComboBox.addItem("红外文件")
-            self.inputModeComboBox.addItem("热成像文件")
-            self.inputModeComboBox.setEnabled(True)
-            self.inputModeComboBox.setVisible(True)
+        if hasattr(self.ui, 'inputModeComboBox'):
+            self.ui.inputModeComboBox.clear()
+            self.ui.inputModeComboBox.addItem("双路文件")
+            self.ui.inputModeComboBox.addItem("红外文件")
+            self.ui.inputModeComboBox.addItem("热成像文件")
+            self.ui.inputModeComboBox.setEnabled(True)
+            self.ui.inputModeComboBox.setVisible(True)
             print("输入模式下拉框已初始化")
             
         # 创建底部开始运行按钮
@@ -687,7 +902,31 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         self.fix_slider_number_display()
 
         # Set initial UI state based on default input mode AFTER connecting the signal
-        self.handle_input_mode_change(self.inputModeComboBox.currentIndex())
+        self.handle_input_mode_change(self.ui.inputModeComboBox.currentIndex())
+        
+        # 添加视频标签的点击事件处理
+        self.ui.infrared_video_label.clicked.connect(self.on_infrared_video_clicked)
+        self.ui.thermal_video_label.clicked.connect(self.on_thermal_video_clicked)
+        self.ui.out_video.clicked.connect(self.on_out_video_clicked)
+
+        # 初始化普通播放器模式所需的变量
+        self.player_mode = True  # 默认为普通播放器模式
+        self.player_timer = QTimer(self)
+        self.player_timer.timeout.connect(self.update_player_frame)
+        self.player_cap = None
+        self.player_cap_thermal = None
+        
+        self.load_setting()
+        
+        # 初始化进度条和播放速度控制
+        self.ui.progressBar.setMaximum(1000)  # 设置进度条最大值
+        self.ui.progressBar.setValue(0)
+        self.ui.progressBar.sliderPressed.connect(self.on_progress_pressed)
+        self.ui.progressBar.sliderReleased.connect(self.on_progress_released)
+        self.is_seeking = False  # 是否正在拖动进度条
+        
+        # 连接播放速度下拉框信号
+        self.ui.speedComboBox.currentTextChanged.connect(self.change_speed)
         
     def create_start_button(self):
         """创建并设置底部的开始运行按钮"""
@@ -757,26 +996,34 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         print("开始运行按钮被点击")
         
         # 检查是否已选择视频文件
-        mode_index = self.inputModeComboBox.currentIndex() if hasattr(self, 'inputModeComboBox') else 0
+        # 使用inputModeComboBox而不是comboBox获取当前模式
+        mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
         
         has_valid_input = False
         if mode_index == 0:  # 双路模式
             has_valid_input = bool(self.infrared_file_path and self.thermal_file_path)
             if not has_valid_input:
                 MessageBox.warning(self, "警告", "双路模式下请同时选择红外和热成像视频文件！", buttons=MessageBox.Ok)
+                return
         elif mode_index == 1:  # 红外模式
             has_valid_input = bool(self.infrared_file_path)
             if not has_valid_input:
                 MessageBox.warning(self, "警告", "红外模式下请选择视频文件！", buttons=MessageBox.Ok)
+                return
         elif mode_index == 2:  # 热成像模式
             has_valid_input = bool(self.thermal_file_path)
             if not has_valid_input:
                 MessageBox.warning(self, "警告", "热成像模式下请选择视频文件！", buttons=MessageBox.Ok)
+                return
                 
         if has_valid_input:
+            # 停止普通播放模式
+            self.stop_player()
+            self.player_mode = False
+            
             # 模拟点击运行按钮
             if not self.is_playing:
-                self.runButton.setChecked(True)
+                self.ui.runButton.setChecked(True)
                 self.run_or_continue()
                 self.startButton.setText("正在处理...")
                 self.startButton.setEnabled(False)
@@ -787,15 +1034,15 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         """修复滑动模块数值显示不完整的问题"""
         try:
             # 修改SpinBox宽度确保数值显示完整
-            if hasattr(self, 'confSpinBox'):
-                self.confSpinBox.setMinimumWidth(60)
-                self.confSpinBox.setMaximumWidth(80)
-            if hasattr(self, 'iouSpinBox'):
-                self.iouSpinBox.setMinimumWidth(60)
-                self.iouSpinBox.setMaximumWidth(80)
-            if hasattr(self, 'rateSpinBox'):
-                self.rateSpinBox.setMinimumWidth(60)
-                self.rateSpinBox.setMaximumWidth(80)
+            if hasattr(self.ui, 'confSpinBox'):
+                self.ui.confSpinBox.setMinimumWidth(60)
+                self.ui.confSpinBox.setMaximumWidth(80)
+            if hasattr(self.ui, 'iouSpinBox'):
+                self.ui.iouSpinBox.setMinimumWidth(60)
+                self.ui.iouSpinBox.setMaximumWidth(80)
+            if hasattr(self.ui, 'rateSpinBox'):
+                self.ui.rateSpinBox.setMinimumWidth(60)
+                self.ui.rateSpinBox.setMaximumWidth(80)
                 
             # 调整标签宽度
             for label_name in ['label', 'label_2', 'label_8']:
@@ -823,26 +1070,26 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             
             # 设置IOU阈值
             if 'iou' in config:
-                self.iouSpinBox.setValue(config['iou'])
-                self.iouSlider.setValue(int(config['iou'] * 100))
+                self.ui.iouSpinBox.setValue(config['iou'])
+                self.ui.iouSlider.setValue(int(config['iou'] * 100))
                 
             # 设置置信度阈值
             if 'conf' in config:
-                self.confSpinBox.setValue(config['conf'])
-                self.confSlider.setValue(int(config['conf'] * 100))
+                self.ui.confSpinBox.setValue(config['conf'])
+                self.ui.confSlider.setValue(int(config['conf'] * 100))
                 
             # 设置速率
             if 'rate' in config:
-                self.rateSpinBox.setValue(config['rate'])
-                self.rateSlider.setValue(config['rate'])
+                self.ui.rateSpinBox.setValue(config['rate'])
+                self.ui.rateSlider.setValue(config['rate'])
                 
             # 设置复选框状态
             if 'check' in config:
-                self.checkBox.setChecked(config['check'] == 1)
+                self.ui.checkBox.setChecked(config['check'] == 1)
                 
             # 设置保存复选框状态
             if 'savecheck' in config:
-                self.saveCheckBox.setChecked(config['savecheck'] == 1)
+                self.ui.saveCheckBox.setChecked(config['savecheck'] == 1)
                 
             print("配置加载完成")
         except json.JSONDecodeError:
@@ -861,14 +1108,14 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             
             pt_list = os.listdir(pt_path)
             pt_list = [file for file in pt_list if file.endswith('.pt')]
-            
+
             self.pt_list = pt_list
             
             # 更新下拉菜单
-            if hasattr(self, 'comboBox'):
-                self.comboBox.clear()
-                self.comboBox.addItems(self.pt_list)
-                
+            if hasattr(self.ui, 'comboBox'):
+                self.ui.comboBox.clear()
+                self.ui.comboBox.addItems(self.pt_list)
+
             if not self.pt_list:
                 print("警告: 没有找到 .pt 模型文件")
                 MessageBox.warning(self, "警告", "没有找到模型文件，请将模型放置在pt文件夹中！", 
@@ -882,198 +1129,288 @@ class MainWindow(QMainWindow, DUi_mainWindow):
     
     # --- Add Input Mode Handler ---
     def handle_input_mode_change(self, index):
-        """处理输入模式的变化"""
+        """处理输入模式变化，更新UI和线程设置"""
+        # 重置UI但不清除文件路径
+        self.reset_ui_for_mode_change()
+        
+        # 更新线程的输入模式
+        self.det_thread.input_mode = index
+        
+        # 根据不同模式设置UI元素状态
+        is_dual = (index == 0)    # 双路模式
+        is_ir = (index == 1)      # 红外模式
+        is_thermal = (index == 2) # 热成像模式
+        
+        # 设置控件可见性
         try:
-            print(f"输入模式改变为: {index}")
-            # 根据模式重置UI
-            self.reset_ui_for_mode_change()
+            # 红外相关控件
+            if hasattr(self.ui, 'label_infrared'):
+                self.ui.label_infrared.setVisible(is_dual or is_ir)
+                if is_ir:
+                    self.ui.label_infrared.setText("选择视频文件:")
+                else:
+                    self.ui.label_infrared.setText("红外视频文件:")
+            if hasattr(self.ui, 'infraredPathEdit'):
+                self.ui.infraredPathEdit.setVisible(is_dual or is_ir)
+            if hasattr(self.ui, 'infraredBrowseButton'):
+                self.ui.infraredBrowseButton.setVisible(is_dual or is_ir)
             
-            # 获取下拉框中选中的项目
-            # 0: 双路文件, 1: 红外文件, 2: 热成像文件
-            if index == 0:  # 双路文件
-                print("设置为双路文件模式")
-                self.infraredPathLineEdit.setEnabled(True)
-                self.thermalPathLineEdit.setEnabled(True)
-                self.infraredBrowseButton.setEnabled(True)
-                self.thermalBrowseButton.setEnabled(True)
-                self.infraredPathLineEdit.setVisible(True)
-                self.thermalPathLineEdit.setVisible(True)
-                self.infraredBrowseButton.setVisible(True)
-                self.thermalBrowseButton.setVisible(True)
-                self.det_thread.input_mode = 0
-                
-                # 设置导入按钮
-                if hasattr(self, 'import_ir_button'):
-                    self.import_ir_button.setVisible(True)
-                    self.import_ir_button.setText("导入红外视频")
-                if hasattr(self, 'import_thermal_button'):
-                    self.import_thermal_button.setVisible(True)
-                    self.import_thermal_button.setText("导入热成像视频")
-                    
-            elif index == 1:  # 红外文件
-                print("设置为红外文件模式")
-                self.infraredPathLineEdit.setEnabled(True)
-                self.thermalPathLineEdit.setEnabled(False)
-                self.infraredBrowseButton.setEnabled(True)
-                self.thermalBrowseButton.setEnabled(False)
-                self.infraredPathLineEdit.setVisible(True)
-                self.thermalPathLineEdit.setVisible(False)
-                self.infraredBrowseButton.setVisible(True)
-                self.thermalBrowseButton.setVisible(False)
-                self.det_thread.input_mode = 1
-                
-                # 设置导入按钮
-                if hasattr(self, 'import_ir_button'):
-                    self.import_ir_button.setVisible(True)
-                    self.import_ir_button.setText("导入视频")
-                if hasattr(self, 'import_thermal_button'):
-                    self.import_thermal_button.setVisible(False)
-                
-            elif index == 2:  # 热成像文件
-                print("设置为热成像文件模式")
-                self.infraredPathLineEdit.setEnabled(True)
-                self.thermalPathLineEdit.setEnabled(False)
-                self.infraredBrowseButton.setEnabled(True)
-                self.thermalBrowseButton.setEnabled(False)
-                # 在热成像模式下，我们使用"红外"标签和按钮来处理热成像输入
-                self.infraredPathLineEdit.setVisible(True)
-                self.thermalPathLineEdit.setVisible(False)
-                self.infraredBrowseButton.setVisible(True)
-                self.thermalBrowseButton.setVisible(False)
-                self.det_thread.input_mode = 2
-                
-                # 设置导入按钮
-                if hasattr(self, 'import_ir_button'):
-                    self.import_ir_button.setVisible(True)
-                    self.import_ir_button.setText("导入热成像视频")
-                if hasattr(self, 'import_thermal_button'):
-                    self.import_thermal_button.setVisible(False)
+            if hasattr(self.ui, 'infrared_video_label'):
+                self.ui.infrared_video_label.setVisible(is_dual or is_ir)
+                # 设置红外标签的可见性
+                self.ui.label_infrared.setVisible(is_dual or is_ir)
+                # 根据模式设置红外标签的文本
+                if is_ir:
+                    self.ui.infrared_video_label.setText("视频输入")
+                    self.ui.label_infrared.setText("选择视频文件:")
+                else:
+                    self.ui.infrared_video_label.setText("红外输入")
             
-            # 更新标签提示
-            if hasattr(self, "infraredPathLabel"):
-                if index == 0:
-                    self.infraredPathLabel.setText("红外视频路径:")
-                elif index == 1:
-                    self.infraredPathLabel.setText("红外视频路径:")
-                elif index == 2:
-                    self.infraredPathLabel.setText("热成像视频路径:")
-                    
-            # 更新浏览按钮文本
-            if hasattr(self, "infraredBrowseButton"):
-                if index == 0:
-                    self.infraredBrowseButton.setText("浏览...")
-                elif index == 1:
-                    self.infraredBrowseButton.setText("浏览...")
-                elif index == 2:
-                    self.infraredBrowseButton.setText("浏览...")
+            # 热成像相关控件
+            if hasattr(self.ui, 'label_thermal'):
+                self.ui.label_thermal.setVisible(is_dual or is_thermal)
+                if is_thermal:
+                    self.ui.label_thermal.setText("选择视频文件:")
+                else:
+                    self.ui.label_thermal.setText("热成像视频文件:")
+            if hasattr(self.ui, 'thermalPathEdit'):
+                self.ui.thermalPathEdit.setVisible(is_dual or is_thermal)
+            if hasattr(self.ui, 'thermalBrowseButton'):
+                self.ui.thermalBrowseButton.setVisible(is_dual or is_thermal)
+            if hasattr(self.ui, 'infraredPathEdit'):
+                self.ui.infraredPathEdit.setVisible(is_dual or is_ir)
+            if hasattr(self.ui, 'infraredBrowseButton'):
+                self.ui.infraredBrowseButton.setVisible(is_dual or is_ir)
             
-            # 更新视频标签区域
-            if hasattr(self, "infrared_video_label"):
-                if index == 0:
-                    self.infrared_video_label.setText("红外输入")
-                elif index == 1:
-                    self.infrared_video_label.setText("红外输入")
-                elif index == 2:
-                    self.infrared_video_label.setText("热成像输入")
-                    
-            if hasattr(self, "thermal_video_label"):
-                self.thermal_video_label.setVisible(index == 0)
-                if index == 0:
-                    self.thermal_video_label.setText("热成像输入")
+            if hasattr(self.ui, 'thermal_video_label'):
+                self.ui.thermal_video_label.setVisible(is_dual or is_thermal)
+                if is_thermal:
+                    self.ui.thermal_video_label.setText("视频输入")
+            if hasattr(self.ui, 'infrared_video_label'):
+                # 设置红外视频标签的可见性
+                self.ui.infrared_video_label.setVisible(is_dual or is_ir)
+                # 根据模式设置红外视频标签的文本
+                if is_ir:
+                    self.ui.infrared_video_label.setText("视频输入")
+                else:
+                    self.ui.thermal_video_label.setText("热成像输入")
+                    self.ui.infrared_video_label.setText("红外输入")
+                
+            # 确保所有相关控件都是可见的
+            if hasattr(self.ui, 'inputSourceGroupBox'):
+                self.ui.inputSourceGroupBox.setVisible(True)
+                
+            # 始终显示处理结果区域
+            if hasattr(self.ui, 'out_video'):
+                self.ui.out_video.setVisible(True)
+                self.ui.out_video.setText("处理结果")
+                
+        except AttributeError as e:
+            print(f"设置控件可见性时出错: {e}")
+            # 热成像相关控件
+            if hasattr(self.ui, 'label_thermal'):
+                # 设置热成像标签的可见性
+                self.ui.label_thermal.setVisible(is_dual or is_thermal)
+                # 根据模式设置热成像标签的文本
+                if is_thermal:
+                    self.ui.label_thermal.setText("选择视频文件:")
+                else:
+                    self.ui.label_thermal.setText("热成像视频文件:")
+            if hasattr(self.ui, 'thermalPathEdit'):
+                # 设置热成像路径编辑框的可见性
+                self.ui.thermalPathEdit.setVisible(is_dual or is_thermal)
+            if hasattr(self.ui, 'thermalBrowseButton'):
+                # 设置热成像浏览按钮的可见性
+                self.ui.thermalBrowseButton.setVisible(is_dual or is_thermal)
+        
+            if hasattr(self.ui, 'thermal_video_label'):
+                # 设置热成像视频标签的可见性
+                self.ui.thermal_video_label.setVisible(is_dual or is_thermal)
+                # 根据模式设置热成像视频标签的文本
+                if is_thermal:
+                    self.ui.thermal_video_label.setText("视频输入")
+                else:
+                    self.ui.thermal_video_label.setText("热成像输入")
+            
+            # 确保所有相关控件都是可见的
+            if hasattr(self.ui, 'inputSourceGroupBox'):
+                # 设置输入源组框的可见性
+                self.ui.inputSourceGroupBox.setVisible(True)
+            
+            # 始终显示处理结果区域
+            if hasattr(self.ui, 'out_video'):
+                # 设置处理结果标签的可见性
+                self.ui.out_video.setVisible(True)
+                # 设置处理结果标签的文本
+                self.ui.out_video.setText("处理结果")
+            
+        except AttributeError as e:
+            print(f"设置控件可见性时出错: {e}")
+    
+        # 模式改变时，重置路径和UI状态 (仅在未运行时重置)
+        if not self.det_thread.isRunning():
+            # 更新线程的源路径设置
+            if index == 0:  # 双路模式
+                # 如果红外和视频文件路径都存在，更新线程源路径
+                if self.infrared_file_path and self.thermal_file_path:
+                    self.det_thread.source = self.infrared_file_path
+                    self.det_thread.thermal_source = self.thermal_file_path
+            elif index == 1:  # 红外模式
+                # 如果红外文件路径存在，更新线程源路径
+                if self.infrared_file_path:
+                    self.det_thread.source = self.infrared_file_path
+                    self.det_thread.thermal_source = ""
+            elif index == 2:  # 热成像模式
+                # 如果热成像文件路径存在，更新线程源路径
+                if self.thermal_file_path:
+                    self.det_thread.source = self.thermal_file_path
+                    self.det_thread.thermal_source = ""
 
-            # 强调浏览按钮样式，让它们更加明显
-            button_style = """
-                QPushButton {
-                    background-color: rgba(65, 173, 255, 0.5);
-                    border: 2px solid rgba(65, 173, 255, 0.8);
-                    border-radius: 5px;
-                    color: white;
-                    padding: 5px;
-                    min-width: 80px;
-                }
-                QPushButton:hover {
-                    background-color: rgba(65, 173, 255, 0.8);
-                }
-            """
-            self.infraredBrowseButton.setStyleSheet(button_style)
-            self.thermalBrowseButton.setStyleSheet(button_style)
+        # 检查按钮状态
+        self.check_run_button_state()
+        
+    def update_player_frame(self):
+        """更新普通播放模式的视频帧"""
+        try:
+            # 如果已经切换到检测模式，停止普通播放
+            if not self.player_mode or self.is_playing:
+                self.stop_player()
+                return
             
-            # 更新已有路径到检测线程
-            if self.infrared_file_path:
-                if index == 0 or index == 1:  # 双路或红外
-                    self.det_thread.source = self.infrared_file_path
-                elif index == 2:  # 热成像模式，红外路径实际上是热成像路径
-                    self.det_thread.source = self.infrared_file_path
-            
-            if self.thermal_file_path and index == 0:  # 仅在双路模式使用热成像路径
-                self.det_thread.source_thermal = self.thermal_file_path
-            else:
-                self.det_thread.source_thermal = None
+            # 实现播放速度控制
+            current_speed = float(self.ui.speedComboBox.currentText().replace('x', ''))
+            if current_speed != 1.0:
+                # 根据速度调整计时器间隔
+                if self.player_cap:
+                    orig_fps = self.player_cap.get(cv2.CAP_PROP_FPS)
+                    if orig_fps > 0:
+                        new_interval = int(1000 / (orig_fps * current_speed))
+                        if self.player_timer.interval() != new_interval:
+                            self.player_timer.setInterval(new_interval)
+                            print(f"播放器速度已调整为 {current_speed}x, 间隔: {new_interval}ms")
                 
-            print(f"模式已更新为 {index}")
+            mode_index = self.ui.inputModeComboBox.currentIndex()
             
+            # 读取红外视频帧（如果有）
+            if self.player_cap and (mode_index == 0 or mode_index == 1):
+                ret, frame = self.player_cap.read()
+                if not ret:
+                    # 视频结束，重新开始播放
+                    self.player_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self.player_cap.read()
+                    if not ret:
+                        self.player_cap.release()
+                        self.player_cap = None
+                        return
+                
+                # 更新红外视频显示
+                self.show_image(frame, self.ui.infrared_video_label)
+                
+            # 读取热成像视频帧（如果有）
+            if mode_index == 0 and self.player_cap_thermal:
+                # 双路模式，读取热成像视频
+                ret, frame = self.player_cap_thermal.read()
+                if not ret:
+                    # 视频结束，重新开始播放
+                    self.player_cap_thermal.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self.player_cap_thermal.read()
+                    if not ret:
+                        self.player_cap_thermal.release()
+                        self.player_cap_thermal = None
+                        return
+                
+                # 更新热成像视频显示
+                self.show_image(frame, self.ui.thermal_video_label)
+            
+            elif mode_index == 2 and self.player_cap:
+                # 热成像模式，读取单个视频
+                # 此时player_cap已经包含了热成像视频
+                ret, frame = self.player_cap.read()
+                if not ret:
+                    # 视频结束，重新开始播放
+                    self.player_cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self.player_cap.read()
+                    if not ret:
+                        self.player_cap.release()
+                        self.player_cap = None
+                        return
+                
+                # 更新热成像视频显示
+                self.show_image(frame, self.ui.thermal_video_label)
+                
+            # 更新进度条显示
+            if self.player_cap and not self.is_seeking:
+                total_frames = self.player_cap.get(cv2.CAP_PROP_FRAME_COUNT)
+                current_frame = self.player_cap.get(cv2.CAP_PROP_POS_FRAMES)
+                if total_frames > 0:
+                    percent = int((current_frame / total_frames) * 1000)
+                    self.ui.progressBar.setValue(percent)
+                
         except Exception as e:
-            print(f"处理模式变化时出错: {e}")
-            import traceback
-            traceback.print_exc()
+            print(f"更新普通播放器帧时出错: {e}")
+            self.stop_player()
 
     # --- Updated check_run_button_state ---
     def check_run_button_state(self):
-        """根据当前模式和文件选择启用/禁用运行按钮"""
-        if not hasattr(self, 'inputModeComboBox') or not hasattr(self, 'runButton'):
+        """根据当前状态更新运行按钮的启用状态"""
+        if not hasattr(self.ui, 'runButton'):
+            print("运行按钮尚未初始化，无法更新按钮状态")
             return
 
-        mode_index = self.inputModeComboBox.currentIndex()
+        mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
         enabled = False
+
         try:
-            if mode_index == 0: # 双路文件
+            if mode_index == 0:  # 双路模式
                 enabled = bool(self.infrared_file_path and self.thermal_file_path)
-            elif mode_index == 1: # 红外文件
+            elif mode_index == 1:  # 红外模式
                 enabled = bool(self.infrared_file_path)
-            elif mode_index == 2: # 热成像文件
+            elif mode_index == 2:  # 热成像模式
                 enabled = bool(self.thermal_file_path)
         except AttributeError:
             enabled = False
 
-        self.runButton.setEnabled(enabled)
+        print(f"按钮状态更新：mode={mode_index}, enabled={enabled}")
+        self.ui.runButton.setEnabled(enabled)
 
     # --- Updated reset_ui_for_mode_change ---
     def reset_ui_for_mode_change(self):
-        """重置通用UI元素状态（进度条、标签、按钮），不清除文件路径。由模式更改调用。"""
+        """在模式切换时重置UI元素，但不清除文件路径"""
         print("重置通用UI元素（模式更改）")
         try:
-            if hasattr(self, 'progressBar'):
-                self.progressBar.setValue(0)
-            if hasattr(self, 'fps_label'):
-                self.fps_label.setText("FPS: --")
-            if hasattr(self, 'statistic_label'):
-                self.statistic_label.setText("结果统计")
-
-            if hasattr(self, 'runButton'):
-                self.runButton.setChecked(False)
+            if hasattr(self.ui, 'progressBar'):
+                self.ui.progressBar.setValue(0)
+            if hasattr(self.ui, 'fps_label'):
+                self.ui.fps_label.setText("FPS: --")
+            if hasattr(self.ui, 'statistic_label'):
+                self.ui.statistic_label.setText("结果统计")
+  
+            if hasattr(self.ui, 'runButton'):
+                self.ui.runButton.setChecked(False)
             self.is_playing = False
-
-            # 如果线程正在运行，停止它
+  
+            # 停止检测线程
             if self.det_thread.isRunning():
-                self.stop() # stop方法处理按钮状态
+                self.stop()
+                
             else:
                 # 如果未运行，确保按钮处于正确的闲置状态
-                if hasattr(self, 'exportButton'):
-                    self.exportButton.setEnabled(False)
-                if hasattr(self, 'stopButton'):
-                    self.stopButton.setEnabled(False)
+                if hasattr(self.ui, 'exportButton'):
+                    self.ui.exportButton.setEnabled(False)
+                if hasattr(self.ui, 'stopButton'):
+                    self.ui.stopButton.setEnabled(False)
                 # 运行按钮状态将在reset后由check_run_button_state设置
-
+  
             # 清除视频显示并设置占位符文本
-            if hasattr(self, 'infrared_video_label'):
-                self.infrared_video_label.clear()
-                self.infrared_video_label.setText("红外输入")
-            if hasattr(self, 'thermal_video_label'):
-                self.thermal_video_label.clear()
-                self.thermal_video_label.setText("热成像输入")
-            if hasattr(self, 'out_video'):
-                self.out_video.clear()
-                self.out_video.setText("处理结果")
+            if hasattr(self.ui, 'infrared_video_label'):
+                self.ui.infrared_video_label.clear()
+                self.ui.infrared_video_label.setText("红外输入")
+            if hasattr(self.ui, 'thermal_video_label'):
+                self.ui.thermal_video_label.clear()
+                self.ui.thermal_video_label.setText("热成像输入")
+            if hasattr(self.ui, 'out_video'):
+                self.ui.out_video.clear()
+                self.ui.out_video.setText("处理结果")
         except Exception as e:
             print(f"重置UI元素时出错: {e}")
         
@@ -1082,7 +1419,7 @@ class MainWindow(QMainWindow, DUi_mainWindow):
 
     # --- Updated file open methods ---
     def open_infrared_file(self):
-        mode_index = self.inputModeComboBox.currentIndex() if hasattr(self, 'inputModeComboBox') else 0
+        mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
         
         # 根据模式设置对话框标题
         if mode_index == 0:  # 双路模式
@@ -1093,12 +1430,12 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         filePath, _ = QFileDialog.getOpenFileName(self, dialog_title, ".", "Video Files (*.mp4 *.avi *.mov *.mkv);;All Files (*)")
         if filePath:
             self.infrared_file_path = filePath
-            self.infraredPathEdit.setText(os.path.basename(filePath))
+            self.ui.infraredPathEdit.setText(os.path.basename(filePath))
             print(f"视频文件已选择: {self.infrared_file_path}")
             self.check_run_button_state()
 
     def open_thermal_file(self):
-        mode_index = self.inputModeComboBox.currentIndex() if hasattr(self, 'inputModeComboBox') else 0
+        mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
         
         # 根据模式设置对话框标题
         if mode_index == 0:  # 双路模式
@@ -1109,16 +1446,17 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         filePath, _ = QFileDialog.getOpenFileName(self, dialog_title, ".", "Video Files (*.mp4 *.avi *.mov *.mkv);;All Files (*)")
         if filePath:
             self.thermal_file_path = filePath
-            self.thermalPathEdit.setText(os.path.basename(filePath))
+            self.ui.thermalPathEdit.setText(os.path.basename(filePath))
             print(f"视频文件已选择: {self.thermal_file_path}")
             self.check_run_button_state()
 
     # --- Updated run_or_continue ---
     def run_or_continue(self):
-        run_triggered_by_button = self.runButton.isChecked()
+        run_triggered_by_button = self.ui.runButton.isChecked()
 
         if run_triggered_by_button: # User wants to PLAY/RESUME
-            mode_index = self.inputModeComboBox.currentIndex()
+            # 使用inputModeComboBox而不是comboBox获取当前模式
+            mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
             self.det_thread.input_mode = mode_index
 
             valid_input = False
@@ -1127,50 +1465,65 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             if mode_index == 0:
                 if self.infrared_file_path and self.thermal_file_path:
                     self.det_thread.source = self.infrared_file_path
-                    self.det_thread.source_thermal = self.thermal_file_path
+                    self.det_thread.thermal_source = self.thermal_file_path
                     valid_input = True
                     source_display = f"IR: {os.path.basename(self.infrared_file_path)}, Thermal: {os.path.basename(self.thermal_file_path)}"
                 else:
                     MessageBox.warning(self, "警告", "双路模式下请同时选择红外和热成像视频文件！", buttons=MessageBox.Ok)
+                    self.ui.runButton.setChecked(False) # Revert button state
+                    return
             elif mode_index == 1:
                 if self.infrared_file_path:
                     self.det_thread.source = self.infrared_file_path
-                    self.det_thread.source_thermal = None
+                    self.det_thread.thermal_source = ""  # 清除热成像源
                     valid_input = True
                     source_display = f"IR: {os.path.basename(self.infrared_file_path)}"
                 else:
                     MessageBox.warning(self, "警告", "红外模式下请选择红外视频文件！", buttons=MessageBox.Ok)
+                    self.ui.runButton.setChecked(False) # Revert button state
+                    return
             elif mode_index == 2:
                 if self.thermal_file_path:
                     self.det_thread.source = self.thermal_file_path
-                    self.det_thread.source_thermal = None
+                    self.det_thread.thermal_source = ""  # 清除热成像源
                     valid_input = True
                     source_display = f"Thermal: {os.path.basename(self.thermal_file_path)}"
                 else:
                     MessageBox.warning(self, "警告", "热成像模式下请选择热成像视频文件！", buttons=MessageBox.Ok)
+                    self.ui.runButton.setChecked(False) # Revert button state
+                    return
             else:
                 MessageBox.warning(self, "警告", "未知的输入模式！", buttons=MessageBox.Ok)
+                self.ui.runButton.setChecked(False) # Revert button state
+                return
 
             # --- Start/Resume Thread (if valid) ---
             if valid_input:
-                self.inputModeComboBox.setEnabled(False)
-                self.infraredBrowseButton.setEnabled(False)
-                self.thermalBrowseButton.setEnabled(False)
-                self.comboBox.setEnabled(False)
-                self.dehazeCheckBox.setEnabled(False)
-                self.saveCheckBox.setEnabled(False)
-                self.exportButton.setEnabled(False)
-                self.stopButton.setEnabled(True)
+                # 停止普通播放模式
+                self.stop_player()
+                self.player_mode = False
+                
+                # 禁用UI元素
+                if hasattr(self.ui, 'comboBox'):
+                    self.ui.comboBox.setEnabled(False)
+                if hasattr(self.ui, 'inputModeComboBox'):
+                    self.ui.inputModeComboBox.setEnabled(False)
+                self.ui.infraredBrowseButton.setEnabled(False)
+                self.ui.thermalBrowseButton.setEnabled(False)
+                self.ui.exportButton.setEnabled(False)
+                self.ui.stopButton.setEnabled(True)
 
+                # 设置线程参数
                 self.det_thread.jump_out = False
                 self.det_thread.is_continue = True
-                self.det_thread.weights = os.path.join("pt", self.comboBox.currentText())
+                self.det_thread.weights = os.path.join("pt", self.ui.comboBox.currentText())
                 self.det_thread.current_weight = self.det_thread.weights
-                self.det_thread.enable_dehazing = self.dehazeCheckBox.isChecked()
-                self.det_thread.conf_thres = self.confSpinBox.value()
-                self.det_thread.iou_thres = self.iouSpinBox.value()
+                self.det_thread.enable_dehazing = self.ui.dehazeCheckBox.isChecked()
+                self.det_thread.conf_thres = self.ui.confSpinBox.value()
+                self.det_thread.iou_thres = self.ui.iouSpinBox.value()
                 self.is_save() # Ensure save_fold is set in thread
 
+                # 启动或继续线程
                 if not self.det_thread.isRunning():
                     print("启动检测线程...")
                     self.det_thread.start()
@@ -1186,7 +1539,7 @@ class MainWindow(QMainWindow, DUi_mainWindow):
                     self.startButton.setText("正在处理...")
                     self.startButton.setEnabled(False)
             else:
-                self.runButton.setChecked(False) # Revert button state if input invalid
+                self.ui.runButton.setChecked(False) # Revert button state if input invalid
 
         else: # User wants to PAUSE (button is not checked)
             if self.det_thread.isRunning():
@@ -1200,17 +1553,17 @@ class MainWindow(QMainWindow, DUi_mainWindow):
                     self.startButton.setEnabled(True)
                 
                 # Re-enable controls for paused state
-                self.inputModeComboBox.setEnabled(True)
-                self.infraredBrowseButton.setEnabled(True)
-                self.thermalBrowseButton.setEnabled(True)
-                self.comboBox.setEnabled(True)
-                self.dehazeCheckBox.setEnabled(True)
-                self.saveCheckBox.setEnabled(True)
-                self.exportButton.setEnabled(True)
-                self.stopButton.setEnabled(True)
+                if hasattr(self.ui, 'comboBox'):
+                    self.ui.comboBox.setEnabled(True)
+                if hasattr(self.ui, 'inputModeComboBox'):
+                    self.ui.inputModeComboBox.setEnabled(True)
+                self.ui.infraredBrowseButton.setEnabled(True)
+                self.ui.thermalBrowseButton.setEnabled(True)
+                self.ui.exportButton.setEnabled(True)
+                self.ui.stopButton.setEnabled(True)
 
                 # Update UI visibility and run button state
-                self.handle_input_mode_change(self.inputModeComboBox.currentIndex())
+                self.handle_input_mode_change(self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0)
 
     # --- Updated stop ---
     def stop(self):
@@ -1222,20 +1575,32 @@ class MainWindow(QMainWindow, DUi_mainWindow):
                 print("Warning: Detection thread did not stop gracefully.")
 
         self.is_playing = False
-        self.runButton.setChecked(False)
+        self.ui.runButton.setChecked(False)
 
         # Re-enable controls for stopped state
-        self.inputModeComboBox.setEnabled(True)
-        self.infraredBrowseButton.setEnabled(True)
-        self.thermalBrowseButton.setEnabled(True)
-        self.comboBox.setEnabled(True)
-        self.dehazeCheckBox.setEnabled(True)
-        self.saveCheckBox.setEnabled(True)
-        self.exportButton.setEnabled(True) # Allow export when stopped
-        self.stopButton.setEnabled(False)
+        if hasattr(self.ui, 'comboBox'):
+            self.ui.comboBox.setEnabled(True)
+        if hasattr(self.ui, 'inputModeComboBox'):
+            self.ui.inputModeComboBox.setEnabled(True)
+        self.ui.infraredBrowseButton.setEnabled(True)
+        self.ui.thermalBrowseButton.setEnabled(True)
+        self.ui.exportButton.setEnabled(True) # Allow export when stopped
+        self.ui.stopButton.setEnabled(False)
+
+        # 如果有视频文件，恢复普通播放模式
+        mode_index = self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0
+        if mode_index == 0 and self.infrared_file_path and self.thermal_file_path:
+            # 双路模式
+            self.start_player()
+        elif mode_index == 1 and self.infrared_file_path:
+            # 红外模式
+            self.start_player()
+        elif mode_index == 2 and self.thermal_file_path:
+            # 热成像模式
+            self.start_player()
 
         # Update UI visibility and run button state for current mode
-        self.handle_input_mode_change(self.inputModeComboBox.currentIndex())
+        self.handle_input_mode_change(self.ui.inputModeComboBox.currentIndex() if hasattr(self.ui, 'inputModeComboBox') else 0)
         self.statistic_msg("已停止")
         print("Detection thread stopped.")
 
@@ -1345,8 +1710,8 @@ class MainWindow(QMainWindow, DUi_mainWindow):
     # --- 添加 statistic_msg 方法（如果缺失）---
     def statistic_msg(self, msg):
         """显示统计信息和状态消息"""
-        if hasattr(self, 'statistic_label'):
-            self.statistic_label.setText(msg)
+        if hasattr(self.ui, 'statistic_label'):
+            self.ui.statistic_label.setText(msg)
         print(f"统计信息: {msg}")
 
     # --- Updated show_msg ---
@@ -1359,50 +1724,49 @@ class MainWindow(QMainWindow, DUi_mainWindow):
 
         if is_finished_or_error:
             self.is_playing = False
-            self.runButton.setChecked(False)
+            self.ui.runButton.setChecked(False)
 
             # 重置"开始运行"按钮状态
-            if hasattr(self, 'startButton'):
+            if hasattr(self.ui, 'startButton'):
                 self.startButton.setText("开始运行")
                 self.startButton.setEnabled(True)
 
             # Re-enable controls
-            self.inputModeComboBox.setEnabled(True)
-            self.infraredBrowseButton.setEnabled(True)
-            self.thermalBrowseButton.setEnabled(True)
-            self.comboBox.setEnabled(True)
-            self.dehazeCheckBox.setEnabled(True)
-            self.saveCheckBox.setEnabled(True)
-            self.stopButton.setEnabled(False)
-            self.exportButton.setEnabled(msg != "停止") # Enable export on normal finish/error
+            self.ui.inputModeComboBox.setEnabled(True)
+            self.ui.infraredBrowseButton.setEnabled(True)
+            self.ui.thermalBrowseButton.setEnabled(True)
+            self.ui.comboBox.setEnabled(True)
+            self.ui.dehazeCheckBox.setEnabled(True)
+            self.ui.saveCheckBox.setEnabled(True)
+            self.ui.stopButton.setEnabled(False)
+            self.ui.exportButton.setEnabled(msg != "停止") # Enable export on normal finish/error
 
             # Update UI visibility and run button state
-            self.handle_input_mode_change(self.inputModeComboBox.currentIndex())
+            self.handle_input_mode_change(self.ui.inputModeComboBox.currentIndex())
 
     # --- Updated closeEvent ---
     def closeEvent(self, event=None):
-        print("Close event triggered.")
-        self.stop() # Ensure thread is stopped cleanly
-
-        config_file = 'config/setting.json'
-        os.makedirs(os.path.dirname(config_file), exist_ok=True)
-        config = dict()
+        """程序关闭时的清理工作"""
+        print("Closing application...")
+        
+        # Stop detection thread
+        if hasattr(self, 'det_thread') and self.det_thread.isRunning():
+            self.det_thread.jump_out = True
+            self.det_thread.quit()
+            self.det_thread.wait()
+            print("Detection thread stopped.")
+        
+        # Stop player timer
+        if hasattr(self, 'player_timer') and self.player_timer.isActive():
+            self.player_timer.stop()
+            print("Player timer stopped.")
+        
+        # Save current settings
         try:
-            config['iou'] = self.iouSpinBox.value()
-            config['conf'] = self.confSpinBox.value()
-            config['rate'] = self.rateSpinBox.value()
-            config['check'] = 1 if self.checkBox.isChecked() else 0
-            config['savecheck'] = 1 if self.saveCheckBox.isChecked() else 0
-
-            config_json = json.dumps(config, ensure_ascii=False, indent=2)
-            with open(config_file, 'w', encoding='utf-8') as f:
-                f.write(config_json)
-            print(f"Settings saved to {config_file}")
-        except AttributeError as ae:
-            print(f"Error saving settings: Missing UI attribute? {ae}")
+            self.save_settings()
         except Exception as e:
             print(f"Error saving settings: {e}")
-
+        
         if event: # Called from window system (X button)
             event.accept()
         else: # Called from button click
@@ -1413,21 +1777,21 @@ class MainWindow(QMainWindow, DUi_mainWindow):
     def change_val(self, x, flag):
         """设置滑块和微调框的值"""
         if flag == 'confSpinBox':
-            self.confSlider.setValue(int(x * 100))
+            self.ui.confSlider.setValue(int(x * 100))
         elif flag == 'confSlider':
-            self.confSpinBox.setValue(x / 100)
+            self.ui.confSpinBox.setValue(x / 100)
         elif flag == 'iouSpinBox':
-            self.iouSlider.setValue(int(x * 100))
+            self.ui.iouSlider.setValue(int(x * 100))
         elif flag == 'iouSlider':
-            self.iouSpinBox.setValue(x / 100)
+            self.ui.iouSpinBox.setValue(x / 100)
         elif flag == 'rateSpinBox':
-            self.rateSlider.setValue(x)
+            self.ui.rateSlider.setValue(x)
         elif flag == 'rateSlider':
-            self.rateSpinBox.setValue(x)
+            self.ui.rateSpinBox.setValue(x)
 
     def is_save(self):
         """设置是否保存检测结果"""
-        if self.saveCheckBox.isChecked():
+        if self.ui.saveCheckBox.isChecked():
             save_fold = './result'
             if not os.path.exists(save_fold):
                 os.makedirs(save_fold, exist_ok=True)
@@ -1439,15 +1803,15 @@ class MainWindow(QMainWindow, DUi_mainWindow):
 
     def checkrate(self):
         """控制延迟滑块是否可用"""
-        if self.checkBox.isChecked():
+        if self.ui.checkBox.isChecked():
             self.det_thread.rate_check = True
-            self.rateSlider.setEnabled(True)
-            self.rateSpinBox.setEnabled(True)
-            self.statistic_msg(f"帧率延迟已启用: {self.rateSpinBox.value()}ms")
+            self.ui.rateSlider.setEnabled(True)
+            self.ui.rateSpinBox.setEnabled(True)
+            self.statistic_msg(f"帧率延迟已启用: {self.ui.rateSpinBox.value()}ms")
         else:
             self.det_thread.rate_check = False
-            self.rateSlider.setEnabled(False)
-            self.rateSpinBox.setEnabled(False)
+            self.ui.rateSlider.setEnabled(False)
+            self.ui.rateSpinBox.setEnabled(False)
             self.statistic_msg("帧率延迟已禁用")
 
     def dehaze_state_changed(self, state):
@@ -1460,45 +1824,70 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             self.statistic_msg("除雾功能已禁用")
         # 更新线程中的状态
         self.det_thread.enable_dehazing = self.dehaze_enabled
-
+        
     def change_speed(self, speed_text):
-        """修改视频播放速度"""
+        """修改播放速度"""
+        print(f"播放速度变更为: {speed_text}")
         try:
-            speed = float(speed_text.rstrip('x'))
-            self.det_thread.play_speed = speed
-            print(f"播放速度设置为 {speed}x")
-        except ValueError:
-            print(f"无效的速度值: {speed_text}")
-            self.det_thread.play_speed = 1.0
+            speed = float(speed_text.replace('x', ''))
+            if hasattr(self, 'det_thread') and self.det_thread is not None:
+                self.det_thread.play_speed = speed
+                if self.is_playing:
+                    # 如果正在播放，立即更新状态栏显示
+                    self.statistic_msg(f"播放速度已更改为 {speed_text}")
+                else:
+                    # 只更新线程的速度设置
+                    print(f"已更新线程播放速度为: {speed}")
+        except Exception as e:
+            print(f"修改播放速度出错: {e}")
 
     def on_progress_pressed(self):
-        """进度条按下事件"""
+        """进度条被按下时触发"""
+        print("进度条被按下")
         self.is_seeking = True
-        if self.det_thread.isRunning():
-            self.det_thread.is_continue = False
 
     def on_progress_released(self):
-        """进度条释放事件"""
-        self.is_seeking = False
-        if self.det_thread.isRunning():
-            # 计算要跳转的帧
-            seek_percent = self.progressBar.value() / self.progressBar.maximum()
-            total_frames = self.det_thread.vid_cap.get(cv2.CAP_PROP_FRAME_COUNT)
-            seek_frame = int(seek_percent * total_frames)
+        """进度条释放时触发，跳转到对应位置"""
+        print("进度条释放")
+        try:
+            # 检查是否有视频打开
+            if hasattr(self, 'det_thread') and self.det_thread is not None:
+                vid_cap = None
+                if self.det_thread.isRunning() and self.det_thread.vid_cap is not None:
+                    vid_cap = self.det_thread.vid_cap
+                elif self.player_cap is not None:
+                    vid_cap = self.player_cap
+                
+                if vid_cap is not None:
+                    percent = self.ui.progressBar.value()  # 获取当前进度条值
+                    # 计算对应的帧位置
+                    total_frames = vid_cap.get(cv2.CAP_PROP_FRAME_COUNT)
+                    frame_pos = int(percent / 1000 * total_frames)
+                    
+                    # 设置跳转帧
+                    if self.det_thread.isRunning():
+                        self.det_thread.seek_frame = frame_pos
+                    else:
+                        vid_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_pos)
+                        
+                    print(f"跳转到位置: {frame_pos}/{total_frames}, {percent/10}%")
+                    self.statistic_msg(f"已跳转到 {percent/10}%")
+                else:
+                    print("无法跳转：没有打开的视频")
+        except Exception as e:
+            print(f"进度条跳转出错: {e}")
             
-            # 设置跳转帧
-            self.det_thread.seek_frame = seek_frame
-            self.det_thread.is_continue = True
-            print(f"跳转到帧: {seek_frame} / {total_frames}")
+        self.is_seeking = False
 
     def update_progress(self, percent):
-        """更新进度条"""
-        if not self.is_seeking:
-            self.progressBar.setValue(percent)
+        """更新进度条位置"""
+        # 只有在非拖动状态下才更新进度条
+        if not self.is_seeking and self.ui.progressBar.isEnabled():
+            self.ui.progressBar.setValue(percent)
 
     def update_fps(self, fps_text):
         """更新FPS显示"""
-        self.fps_label.setText(fps_text)
+        self.ui.fps_label.setText(fps_text)
 
     # --- 添加窗口控制和鼠标事件相关方法 ---
     def max_or_restore(self):
@@ -1507,13 +1896,13 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             self.showNormal()
             icon = QIcon()
             icon.addPixmap(QPixmap(":/img/icon/最大化.png"), QIcon.Normal, QIcon.Off)
-            self.maxButton.setIcon(icon)
+            self.ui.maxButton.setIcon(icon)
             print("窗口恢复正常大小")
         else:
             self.showMaximized()
             icon = QIcon()
             icon.addPixmap(QPixmap(":/img/icon/恢复.png"), QIcon.Normal, QIcon.Off)
-            self.maxButton.setIcon(icon)
+            self.ui.maxButton.setIcon(icon)
             print("窗口最大化")
 
     def mousePressEvent(self, event):
@@ -1541,32 +1930,75 @@ class MainWindow(QMainWindow, DUi_mainWindow):
         
         # 尝试查找背景标签并调整其大小
         try:
-            background_label = self.findChild(QtWidgets.QLabel, "background_label")
-            if background_label:
-                background_label.setGeometry(0, 0, self.width(), self.height())
+            # 直接访问UI中的背景标签和影片
+            if hasattr(self.ui, 'background_label') and hasattr(self.ui, 'background_movie'):
+                self.ui.background_label.setGeometry(0, 0, self.width(), self.height())
+                self.ui.background_movie.setScaledSize(QtCore.QSize(self.width(), self.height()))
                 print(f"已调整背景标签大小: {self.width()}x{self.height()}")
+            else:
+                # 尝试通过findChild查找背景标签
+                background_label = self.findChild(QtWidgets.QLabel, "background_label")
+                background_movie = None
+                if background_label and hasattr(background_label, 'movie'):
+                    background_movie = background_label.movie()
+                
+                if background_label:
+                    background_label.setGeometry(0, 0, self.width(), self.height())
+                    print(f"通过findChild找到背景标签并调整大小: {self.width()}x{self.height()}")
+                    
+                    if background_movie:
+                        background_movie.setScaledSize(QtCore.QSize(self.width(), self.height()))
+                        print("已调整背景动画大小")
             
-            # 查找主内容区域
+            # 查找主内容区域，使其几乎完全透明
             central_widget = self.centralWidget()
             if central_widget:
-                # 设置样式确保填充
-                central_widget.setStyleSheet("background-color: rgba(13, 27, 42, 0.9);")
+                # 设置样式确保几乎完全透明，只保留文本可见
+                central_widget.setStyleSheet("background-color: rgba(13, 27, 42, 0.2);")
                 
-            # 确保所有GroupBox填充其容器
+            # 设置所有GroupBox为高度透明
             for child in self.findChildren(QtWidgets.QGroupBox):
-                if child.objectName() != "groupBox" and not child.objectName().startswith("placeholder_"):
-                    child.setStyleSheet("background-color: rgba(13, 27, 42, 0.85);")
+                if child.objectName() == "groupBox":
+                    # 标题栏保持稍不透明，以便于看清标题
+                    child.setStyleSheet("background-color: rgba(13, 27, 42, 0.5); border-bottom: 1px solid rgba(65, 173, 255, 0.8);")
+                elif not child.objectName().startswith("placeholder_"):
+                    # 其他控件高度透明
+                    child.setStyleSheet("background-color: rgba(13, 27, 42, 0.3); border: 1px solid rgba(65, 173, 255, 0.4);")
+            
+            # 设置标签和按钮文字加粗，增加可读性
+            for label in self.findChildren(QtWidgets.QLabel):
+                if label != background_label and not label.objectName() == "background_label":
+                    current_style = label.styleSheet()
+                    if "font-weight: bold" not in current_style:
+                        label.setStyleSheet(current_style + "; font-weight: bold; color: rgba(255, 255, 255, 0.9);")
+            
+            # 调整其他控件透明度
+            for button in self.findChildren(QtWidgets.QPushButton):
+                button.setStyleSheet("QPushButton { background-color: rgba(13, 27, 42, 0.3); border: 1px solid rgba(65, 173, 255, 0.6); color: white; font-weight: bold; } QPushButton:hover { background-color: rgba(65, 173, 255, 0.4); }")
+            
+            for combobox in self.findChildren(QtWidgets.QComboBox):
+                combobox.setStyleSheet("QComboBox { background-color: rgba(13, 27, 42, 0.3); border: 1px solid rgba(65, 173, 255, 0.6); color: white; font-weight: bold; }")
+            
+            for slider in self.findChildren(QtWidgets.QSlider):
+                slider.setStyleSheet("QSlider::groove:horizontal { border: 1px solid rgba(65, 173, 255, 0.6); background: rgba(0, 0, 0, 0.2); } QSlider::handle:horizontal { background: rgba(65, 173, 255, 0.8); }")
+            
+            # 视频显示区域稍微不透明以便更好地看清视频，但初始时更透明
+            for video_label in [self.ui.infrared_video_label, self.ui.thermal_video_label, self.ui.out_video]:
+                video_label.setStyleSheet("border: 1px solid rgba(65, 173, 255, 0.6); background-color: rgba(0, 0, 0, 0.1);")
+                
+            print("已设置所有控件为透明以展示GIF背景")
         except Exception as e:
             print(f"调整背景时出错: {e}")
 
-    def show_image(self, img_src, label):
-        """在标签控件上显示图像"""
+    def show_image(self, img, label):
+        """在标签上显示图像"""
         try:
-            if img_src is None:
+            # 如果标签不存在或不可见，不显示图像
+            if not label or not label.isVisible():
                 return
-                
+
             # 转换图像格式
-            rgb_image = cv2.cvtColor(img_src, cv2.COLOR_BGR2RGB)
+            rgb_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             
             # 获取标签大小
             label_width = label.width()
@@ -1589,10 +2021,242 @@ class MainWindow(QMainWindow, DUi_mainWindow):
             
             # 在标签上显示图像
             label.setPixmap(pixmap)
+            
+            # 如果是输出区域，确保清空提示文本
+            if label == self.ui.out_video:
+                # 这里不需要setText，因为setPixmap后文本已被图像替代
+                pass
         except Exception as e:
             print(f"显示图像时出错: {e}")
 
+    def on_out_video_clicked(self):
+        """点击处理结果区域的处理函数"""
+        try:
+            # 处理结果区域不应该导入视频，只显示处理结果
+            if self.is_playing:
+                # 如果正在播放，忽略点击
+                return
+            
+            # 提示用户此区域为结果显示区域
+            MessageBox.information(self, "提示", "此区域用于显示处理后的结果，请在左侧选择输入视频。", buttons=MessageBox.Ok)
+            self.statistic_msg("处理结果区域仅用于显示处理后的结果")
+        except Exception as e:
+            print(f"处理结果区域点击事件出错: {e}")
+
+    # --- 普通播放器模式相关函数 ---
+    def start_player(self, is_infrared=True):
+        """开始普通播放模式"""
+        try:
+            # 停止现有的播放
+            self.stop_player()
+            
+            # 当前模式
+            mode_index = self.ui.comboBox.currentIndex()
+            
+            # 初始化视频捕获
+            if mode_index == 0:  # 双路模式
+                # 红外视频捕获
+                if self.infrared_file_path:
+                    self.player_cap = cv2.VideoCapture(self.infrared_file_path)
+                    if not self.player_cap.isOpened():
+                        raise Exception(f"无法打开红外视频文件: {self.infrared_file_path}")
+                
+                # 热成像视频捕获
+                if self.thermal_file_path:
+                    self.player_cap_thermal = cv2.VideoCapture(self.thermal_file_path)
+                    if not self.player_cap_thermal.isOpened():
+                        raise Exception(f"无法打开热成像视频文件: {self.thermal_file_path}")
+            
+            elif mode_index == 1:  # 红外模式
+                if self.infrared_file_path:
+                    self.player_cap = cv2.VideoCapture(self.infrared_file_path)
+                    if not self.player_cap.isOpened():
+                        raise Exception(f"无法打开红外视频文件: {self.infrared_file_path}")
+            
+            elif mode_index == 2:  # 热成像模式
+                if self.thermal_file_path:
+                    self.player_cap = cv2.VideoCapture(self.thermal_file_path)
+                    if not self.player_cap.isOpened():
+                        raise Exception(f"无法打开热成像视频文件: {self.thermal_file_path}")
+            
+            # 如果没有打开视频，直接返回
+            if (not self.player_cap and not self.player_cap_thermal):
+                return
+            
+            # 获取视频信息
+            fps = 25.0  # 默认帧率
+            if self.player_cap:
+                fps_value = self.player_cap.get(cv2.CAP_PROP_FPS)
+                if fps_value > 0:
+                    fps = fps_value
+            
+            # 设置定时器间隔
+            interval = int(1000 / fps)  # 毫秒
+            self.player_timer.setInterval(interval)
+            
+            # 启动定时器
+            self.player_timer.start()
+            
+            self.player_mode = True
+            self.statistic_msg("普通播放模式已启动")
+            
+        except Exception as e:
+            print(f"启动普通播放器模式时出错: {e}")
+            MessageBox.warning(self, "错误", f"启动普通播放器时出错: {e}", buttons=MessageBox.Ok)
+            self.stop_player()
+            
+    def stop_player(self):
+        """停止普通播放模式"""
+        try:
+            # 停止定时器
+            if self.player_timer.isActive():
+                self.player_timer.stop()
+            
+            # 释放视频资源
+            if self.player_cap:
+                self.player_cap.release()
+                self.player_cap = None
+                
+            if self.player_cap_thermal:
+                self.player_cap_thermal.release()
+                self.player_cap_thermal = None
+                
+            # 清空视频显示
+            if hasattr(self.ui, 'infrared_video_label') and not self.is_playing:
+                self.ui.infrared_video_label.clear()
+                self.ui.infrared_video_label.setText("红外输入")
+                
+            if hasattr(self.ui, 'thermal_video_label') and not self.is_playing:
+                self.ui.thermal_video_label.clear()
+                self.ui.thermal_video_label.setText("热成像输入")
+                
+            if hasattr(self.ui, 'out_video') and not self.is_playing:
+                self.ui.out_video.clear()
+                self.ui.out_video.setText("处理结果")
+                
+        except Exception as e:
+            print(f"停止普通播放器模式时出错: {e}")
+
     # ... (rest of the methods if needed) ---
+
+    def save_settings(self):
+        """保存当前设置到配置文件"""
+        config_file = 'config/setting.json'
+        # 确保目录存在
+        os.makedirs(os.path.dirname(config_file), exist_ok=True)
+        config = dict()
+        
+        try:
+            config['iou'] = self.ui.iouSpinBox.value()
+            config['conf'] = self.ui.confSpinBox.value()
+            config['rate'] = self.ui.rateSpinBox.value()
+            config['check'] = 1 if self.ui.checkBox.isChecked() else 0
+            config['savecheck'] = 1 if self.ui.saveCheckBox.isChecked() else 0
+            config['play_speed'] = self.det_thread.play_speed
+            config['dehaze'] = 1 if self.ui.dehazeCheckBox.isChecked() else 0
+            
+            # 将配置转为JSON并保存
+            config_json = json.dumps(config, indent=4)
+            with open(config_file, 'w', encoding='utf-8') as f:
+                f.write(config_json)
+            print(f"Settings saved to {config_file}")
+        except AttributeError as ae:
+            print(f"Error saving settings: Missing UI attribute? {ae}")
+        except Exception as e:
+            print(f"Error saving settings: {e}")
+
+    def create_show_statistic_method(self):
+        def show_statistic(statistic_dic):
+            """显示检测结果统计信息"""
+            try:
+                if hasattr(self.ui, 'resultWidget'):
+                    # 清空现有结果
+                    self.ui.resultWidget.clear()
+                    
+                    # 对结果按数量排序
+                    statistic_dic = dict(sorted(statistic_dic.items(), key=lambda x: x[1], reverse=True))
+                    
+                    # 计算总数
+                    total_count = sum(statistic_dic.values())
+                    
+                    # 添加总计条目
+                    if total_count > 0:
+                        self.ui.resultWidget.addItem(f"总计: {total_count}个目标")
+                        
+                        # 添加各类别条目
+                        for cls_name, count in statistic_dic.items():
+                            if count > 0:  # 只显示检测到的类别
+                                self.ui.resultWidget.addItem(f"{cls_name}: {count}个")
+                else:
+                        self.ui.resultWidget.addItem("未检测到目标")
+                    
+                # 更新状态栏显示
+                if hasattr(self.ui, 'statistic_label'):
+                    if total_count > 0:
+                        self.ui.statistic_label.setText(f"检测到 {total_count} 个目标")
+                    else:
+                        self.ui.statistic_label.setText("未检测到目标")
+                    
+            except Exception as e:
+                print(f"显示统计信息时出错: {e}")
+                if hasattr(self.ui, 'resultWidget'):
+                    self.ui.resultWidget.clear()
+                    self.ui.resultWidget.addItem(f"统计数据显示错误: {e}")
+                    
+        return show_statistic
+
+    # --- 添加视频标签点击事件处理函数 ---
+    def on_infrared_video_clicked(self):
+        """点击红外视频区域导入红外视频"""
+        try:
+            if self.is_playing:
+                return  # 如果正在播放检测结果，忽略点击
+            
+            file_path, _ = QFileDialog.getOpenFileName(
+                self, "选择红外视频文件", ".", "Video Files (*.mp4 *.avi *.mov *.mkv);;All Files (*)"
+            )
+            if file_path:
+                self.infrared_file_path = file_path
+                self.ui.infraredPathEdit.setText(os.path.basename(file_path))
+                
+                # 停止现有的播放
+                self.stop_player()
+                
+                # 开始播放，当前模式下的视频
+                self.start_player()
+                
+                # 更新按钮状态
+                self.check_run_button_state()
+                self.statistic_msg(f"已加载红外视频: {os.path.basename(file_path)}")
+        except Exception as e:
+            print(f"导入红外视频时出错: {e}")
+            MessageBox.warning(self, "错误", f"导入红外视频时出错: {e}", buttons=MessageBox.Ok)
+
+    def on_thermal_video_clicked(self):
+        """点击热成像视频区域导入热成像视频"""
+        try:
+            if self.is_playing:
+                return  # 如果正在播放检测结果，忽略点击
+            
+            file_path, _ = QFileDialog.getOpenFileName(
+                self, "选择热成像视频文件", ".", "Video Files (*.mp4 *.avi *.mov *.mkv);;All Files (*)"
+            )
+            if file_path:
+                self.thermal_file_path = file_path
+                self.ui.thermalPathEdit.setText(os.path.basename(file_path))
+                
+                # 停止现有的播放
+                self.stop_player()
+                
+                # 开始播放，当前模式下的视频
+                self.start_player()
+                
+                # 更新按钮状态
+                self.check_run_button_state()
+                self.statistic_msg(f"已加载热成像视频: {os.path.basename(file_path)}")
+        except Exception as e:
+            print(f"导入热成像视频时出错: {e}")
+            MessageBox.warning(self, "错误", f"导入热成像视频时出错: {e}", buttons=MessageBox.Ok)
 
 # Ensure DetThread's process_frame and run methods handle the input_mode correctly
 # Ensure win.py defines the necessary widgets with the expected object names
