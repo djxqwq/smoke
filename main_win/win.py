@@ -20,1110 +20,731 @@ from PyQt5.QtGui import QMovie
 import pyqtgraph as pg # Import pyqtgraph
 
 
-class Ui_mainWindow(object):
+class DUi_mainWindow(object):
     def setupUi(self, mainWindow):
         mainWindow.setObjectName("mainWindow")
         mainWindow.resize(1394, 762)
         mainWindow.setMouseTracking(True)
-        
+
         # 设置窗口图标
         icon = QtGui.QIcon()
         icon.addPixmap(QtGui.QPixmap(":/img/icon/图片1.png"),
                        QtGui.QIcon.Normal, QtGui.QIcon.Off)
         mainWindow.setWindowIcon(icon)
-        
+
         # 创建中央部件
         self.centralwidget = QtWidgets.QWidget(mainWindow)
         self.centralwidget.setObjectName("centralwidget")
         mainWindow.setCentralWidget(self.centralwidget)
-        
+
         # 创建背景标签
         self.background_label = QtWidgets.QLabel(self.centralwidget)
         self.background_label.setObjectName("background_label")
-        
-        # 设置背景标签的大小策略
-        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-        sizePolicy.setHorizontalStretch(1)
-        sizePolicy.setVerticalStretch(1)
-        self.background_label.setSizePolicy(sizePolicy)
-        
-        # 设置背景标签填充整个窗口
+        sizePolicy_bg = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        sizePolicy_bg.setHorizontalStretch(1)
+        sizePolicy_bg.setVerticalStretch(1)
+        self.background_label.setSizePolicy(sizePolicy_bg)
         self.background_label.setGeometry(0, 0, mainWindow.width(), mainWindow.height())
-        
-        # 设置背景GIF
         self.background_movie = QMovie("gifs/background.gif")
         self.background_movie.setCacheMode(QMovie.CacheAll)
         self.background_movie.setScaledSize(QtCore.QSize(mainWindow.width(), mainWindow.height()))
         self.background_label.setMovie(self.background_movie)
         self.background_movie.start()
-        
-        # 设置背景标签的样式
         self.background_label.setStyleSheet("QLabel { background-color: transparent; }")
         self.background_label.setAlignment(QtCore.Qt.AlignCenter)
-        self.background_label.lower()  # 确保背景在最底层
-        
-        # 创建主布局
+        self.background_label.lower()
+
+        # 主垂直布局 (放在背景之上)
         self.verticalLayout_2 = QtWidgets.QVBoxLayout(self.centralwidget)
         self.verticalLayout_2.setContentsMargins(0, 0, 0, 0)
         self.verticalLayout_2.setSpacing(0)
         self.verticalLayout_2.setObjectName("verticalLayout_2")
-        
-        # 创建主GroupBox
+
+        # 主 GroupBox (容纳所有内容)
         self.groupBox_18 = QtWidgets.QGroupBox(self.centralwidget)
         self.groupBox_18.setTitle("")
         self.groupBox_18.setObjectName("groupBox_18")
+        # Make main groupbox transparent and borderless initially
+        self.groupBox_18.setStyleSheet("QGroupBox#groupBox_18 { background-color: transparent; border: none; }")
         self.verticalLayout_2.addWidget(self.groupBox_18)
-        
-        # 创建主GroupBox的垂直布局
+
+        # groupBox_18 的垂直布局
         self.verticalLayout_6 = QtWidgets.QVBoxLayout(self.groupBox_18)
         self.verticalLayout_6.setContentsMargins(0, 0, 0, 0)
         self.verticalLayout_6.setSpacing(0)
         self.verticalLayout_6.setObjectName("verticalLayout_6")
-        
-        # 创建标题栏GroupBox
+
+        # --- 标题栏 ---
         self.groupBox = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox.setMinimumSize(QtCore.QSize(0, 45))
         self.groupBox.setMaximumSize(QtCore.QSize(16777215, 45))
         self.groupBox.setTitle("")
         self.groupBox.setObjectName("groupBox")
-        self.verticalLayout_6.addWidget(self.groupBox)
-        
-        # 创建标题栏GroupBox的水平布局
         self.horizontalLayout = QtWidgets.QHBoxLayout(self.groupBox)
-        self.horizontalLayout.setContentsMargins(-1, 0, -1, 0)
-        self.horizontalLayout.setSpacing(0)
+        self.horizontalLayout.setContentsMargins(11, 0, 11, 0) # Use standard margins
+        self.horizontalLayout.setSpacing(10) # Add some spacing
         self.horizontalLayout.setObjectName("horizontalLayout")
-        
-        # 创建图标标签
-        self.label_7 = QtWidgets.QLabel(self.groupBox)
+
+        self.label_7 = QtWidgets.QLabel(self.groupBox) # Icon
         self.label_7.setMinimumSize(QtCore.QSize(40, 40))
         self.label_7.setMaximumSize(QtCore.QSize(40, 40))
         self.label_7.setStyleSheet("image: url(:/img/icon/conan.png);")
         self.label_7.setText("")
         self.label_7.setObjectName("label_7")
         self.horizontalLayout.addWidget(self.label_7)
-        
-        # 创建标题标签
-        self.label_4 = QtWidgets.QLabel(self.groupBox)
-        self.label_4.setStyleSheet("""
-            QLabel {
-                font-size: 24px;
-                font-family: "Microsoft YaHei";
-                font-weight: bold;
-                border-radius: 9px;
-                background: rgba(66, 195, 255, 0);
-                color: rgba(65, 173, 255, 0.9);
-            }
-        """)
+
+        self.label_4 = QtWidgets.QLabel(self.groupBox) # Title Text
+        self.label_4.setStyleSheet("QLabel { font-size: 24px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgba(173, 216, 230, 0.9); background: transparent; }") # Adjusted style
         self.label_4.setObjectName("label_4")
         self.horizontalLayout.addWidget(self.label_4)
-        
-        # 添加弹性空间
-        spacerItem = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
-        self.horizontalLayout.addItem(spacerItem)
-        
-        # 创建标题栏按钮布局
-        self.horizontalLayout_5 = QtWidgets.QHBoxLayout()
+
+        spacerItem_title = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        self.horizontalLayout.addItem(spacerItem_title)
+
+        self.horizontalLayout_5 = QtWidgets.QHBoxLayout() # Window buttons layout
         self.horizontalLayout_5.setSpacing(0)
         self.horizontalLayout_5.setObjectName("horizontalLayout_5")
-        
-        # 创建最小化、最大化、关闭按钮
         self.minButton = QtWidgets.QPushButton(self.groupBox)
         self.maxButton = QtWidgets.QPushButton(self.groupBox)
         self.closeButton = QtWidgets.QPushButton(self.groupBox)
-        
-        # 设置按钮属性
         for button in [self.minButton, self.maxButton, self.closeButton]:
             button.setMinimumSize(QtCore.QSize(50, 28))
             button.setMaximumSize(QtCore.QSize(50, 28))
             button.setText("")
-            button.setStyleSheet("""
-                QPushButton {
-                    background-color: transparent;
-                    border: none;
-                }
-                QPushButton:hover {
-                    background-color: rgba(65, 173, 255, 0.2);
-                }
-            """)
-        
-        # 设置最大化按钮的特殊属性
+            # Styles will be applied globally later
+            button.setObjectName(f"{button.__class__.__name__.lower()}Button") # minButton, maxButton, closeButton
+
         self.maxButton.setCheckable(True)
-        
-        # 设置按钮图标
-        icon1 = QtGui.QIcon()
-        icon1.addPixmap(QtGui.QPixmap(":/img/icon/最小化.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        icon1 = QtGui.QIcon(); icon1.addPixmap(QtGui.QPixmap(":/img/icon/最小化.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.minButton.setIcon(icon1)
-        
-        icon2 = QtGui.QIcon()
-        icon2.addPixmap(QtGui.QPixmap(":/img/icon/正方形.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        icon2.addPixmap(QtGui.QPixmap(":/img/icon/还原.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
+        icon2 = QtGui.QIcon(); icon2.addPixmap(QtGui.QPixmap(":/img/icon/正方形.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off); icon2.addPixmap(QtGui.QPixmap(":/img/icon/还原.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
         self.maxButton.setIcon(icon2)
-        self.maxButton.setIconSize(QtCore.QSize(30, 30))
-        
-        icon3 = QtGui.QIcon()
-        icon3.addPixmap(QtGui.QPixmap(":/img/icon/关闭.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        self.maxButton.setIconSize(QtCore.QSize(30, 30)) # Might need adjustment
+        icon3 = QtGui.QIcon(); icon3.addPixmap(QtGui.QPixmap(":/img/icon/关闭.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.closeButton.setIcon(icon3)
-        
-        # 设置按钮对象名
-        self.minButton.setObjectName("minButton")
-        self.maxButton.setObjectName("maxButton")
-        self.closeButton.setObjectName("closeButton")
-        
-        # 添加按钮到布局
+
         self.horizontalLayout_5.addWidget(self.minButton)
         self.horizontalLayout_5.addWidget(self.maxButton)
         self.horizontalLayout_5.addWidget(self.closeButton)
-        
-        # 将按钮布局添加到标题栏布局
         self.horizontalLayout.addLayout(self.horizontalLayout_5)
-        
-        # 创建水平布局7（用于左侧控制面板和右侧区域）
+        self.verticalLayout_6.addWidget(self.groupBox) # Add title bar to main layout
+
+        # --- 主内容区 (水平分割：左侧面板 vs 右侧区域) ---
         self.horizontalLayout_7 = QtWidgets.QHBoxLayout()
-        self.horizontalLayout_7.setSpacing(0)
+        self.horizontalLayout_7.setSpacing(10) # Add spacing between left panel and right area
+        self.horizontalLayout_7.setContentsMargins(10, 10, 10, 10) # Add padding around main content
         self.horizontalLayout_7.setObjectName("horizontalLayout_7")
-        self.verticalLayout_6.addLayout(self.horizontalLayout_7)
 
-        # 创建右侧垂直布局 (for video area and spacer)
-        self.verticalLayout_right = QtWidgets.QVBoxLayout()
-        self.verticalLayout_right.setContentsMargins(0, 0, 0, 0)
-        self.verticalLayout_right.setSpacing(0)
-        self.verticalLayout_right.setObjectName("verticalLayout_right")
-
-        # 创建其他控件并设置样式 (This block defines the actual groupBox_8 content)
-        self.groupBox_8 = QtWidgets.QGroupBox(self.groupBox_18)
+        # == 左侧控制面板 ==
+        self.groupBox_8 = QtWidgets.QGroupBox(self.groupBox_18) # Parent is main groupbox
         self.groupBox_8.setMinimumSize(QtCore.QSize(320, 0))
         self.groupBox_8.setMaximumSize(QtCore.QSize(320, 16777215))
-        self.groupBox_8.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent; /* 设置透明背景 */
-                border: 1px solid rgba(65, 173, 255, 0.8); /* 浅蓝色边框 */
-                border-radius: 5px;
-            }
-        """)
-        self.groupBox_8.setTitle("")
+        self.groupBox_8.setTitle("") # Title set in retranslateUi
         self.groupBox_8.setObjectName("groupBox_8")
         self.verticalLayout_8 = QtWidgets.QVBoxLayout(self.groupBox_8)
-        self.verticalLayout_8.setContentsMargins(0, 0, 0, 0)
-        self.verticalLayout_8.setSpacing(11)
+        self.verticalLayout_8.setContentsMargins(0, 0, 0, 0) # Margins controlled by sub-elements?
+        self.verticalLayout_8.setSpacing(10) # Spacing between control sections
         self.verticalLayout_8.setObjectName("verticalLayout_8")
+
+        # -- 设置 Header --
         self.groupBox_2 = QtWidgets.QGroupBox(self.groupBox_8)
         self.groupBox_2.setMinimumSize(QtCore.QSize(0, 42))
         self.groupBox_2.setMaximumSize(QtCore.QSize(16777215, 42))
-        self.groupBox_2.setStyleSheet("#groupBox_2{\n"
-"border: 0px solid #42adff;\n"
-"border-bottom: 1px solid rgba(200, 200, 200,100);\n"
-"border-radius:0px;}")
         self.groupBox_2.setTitle("")
-        self.groupBox_2.setObjectName("groupBox_2")
+        self.groupBox_2.setObjectName("groupBox_2") # Style applied globally or specifically later
         self.horizontalLayout_35 = QtWidgets.QHBoxLayout(self.groupBox_2)
         self.horizontalLayout_35.setContentsMargins(11, 0, 11, 0)
         self.horizontalLayout_35.setObjectName("horizontalLayout_35")
-        self.label_5 = QtWidgets.QLabel(self.groupBox_2)
-        self.label_5.setMinimumSize(QtCore.QSize(0, 0))
-        self.label_5.setMaximumSize(QtCore.QSize(16777215, 40))
-        self.label_5.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 22px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"\n"
-"}\n"
-"")
+        self.label_5 = QtWidgets.QLabel(self.groupBox_2) # "设置" Label
+        self.label_5.setStyleSheet("QLabel { font-size: 22px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_5.setObjectName("label_5")
         self.horizontalLayout_35.addWidget(self.label_5)
-        spacerItem1 = QtWidgets.QSpacerItem(37, 39, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacerItem1 = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         self.horizontalLayout_35.addItem(spacerItem1)
         self.verticalLayout_8.addWidget(self.groupBox_2)
+
+        # -- 模型选择 --
         self.horizontalLayout_2 = QtWidgets.QHBoxLayout()
-        self.horizontalLayout_2.setContentsMargins(11, -1, 11, -1)
+        self.horizontalLayout_2.setContentsMargins(11, 5, 11, 5) # Add padding
         self.horizontalLayout_2.setObjectName("horizontalLayout_2")
-        self.label_3 = QtWidgets.QLabel(self.groupBox_8)
-        self.label_3.setMinimumSize(QtCore.QSize(0, 28))
-        self.label_3.setMaximumSize(QtCore.QSize(80, 16777215))
-        self.label_3.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_3 = QtWidgets.QLabel(self.groupBox_8) # "模型选择" Label
+        self.label_3.setMinimumSize(QtCore.QSize(80, 28))
+        self.label_3.setMaximumSize(QtCore.QSize(80, 28))
+        self.label_3.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_3.setObjectName("label_3")
         self.horizontalLayout_2.addWidget(self.label_3)
-        self.comboBox = QtWidgets.QComboBox(self.groupBox_8)
+        self.comboBox = QtWidgets.QComboBox(self.groupBox_8) # Model ComboBox
         self.comboBox.setMinimumSize(QtCore.QSize(0, 28))
-        self.comboBox.setStyleSheet("QComboBox QAbstractItemView {\n"
-"font-family: \"Microsoft YaHei\";\n"
-"font-size: 16px;\n"
-"background:rgba(200, 200, 200,150);\n"
-"selection-background-color: rgba(200, 200, 200,50);\n"
-"color: rgb(218, 218, 218);\n"
-"outline:none;\n"
-"border:none;}\n"
-"QComboBox{\n"
-"font-family: \"Microsoft YaHei\";\n"
-"font-size: 16px;\n"
-"color: rgb(218, 218, 218);\n"
-"border-width:0px;\n"
-"border-color:white;\n"
-"border-style:solid;\n"
-"background-color: rgba(200, 200, 200,0);}\n"
-"\n"
-"QComboBox::drop-down {\n"
-"margin-top:8;\n"
-"height:20;\n"
-"background:rgba(255,255,255,0);\n"
-"border-image: url(:/img/icon/下拉_白色.png);\n"
-"}\n"
-"")
         self.comboBox.setObjectName("comboBox")
-        self.comboBox.addItem("")
-        self.comboBox.addItem("")
-        self.comboBox.addItem("")
-        self.comboBox.addItem("")
+        # Items added in retranslateUi
         self.horizontalLayout_2.addWidget(self.comboBox)
         self.verticalLayout_8.addLayout(self.horizontalLayout_2)
-        self.horizontalLayout_9 = QtWidgets.QHBoxLayout()
-        self.horizontalLayout_9.setContentsMargins(11, -1, 0, -1)
-        self.horizontalLayout_9.setObjectName("horizontalLayout_9")
-        self.label_10 = QtWidgets.QLabel(self.groupBox_8)
-        self.label_10.setMaximumSize(QtCore.QSize(80, 16777215))
-        self.label_10.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
-        self.label_10.setObjectName("label_10")
-        self.horizontalLayout_9.addWidget(self.label_10)
-        self.horizontalLayout_11 = QtWidgets.QHBoxLayout()
-        self.horizontalLayout_11.setObjectName("horizontalLayout_11")
-        self.groupBox_5 = QtWidgets.QGroupBox(self.groupBox_8)
-        self.groupBox_5.setStyleSheet("#groupBox_5{\n"
-"background-color: rgba(48,148,243,0);\n"
-"border: 0px solid #42adff;\n"
-"border-left: 0px solid #d9d9d9;\n"
-"border-right: 0px solid rgba(29, 83, 185, 255);\n"
-"border-radius:0px;}")
-        self.groupBox_5.setTitle("")
-        self.groupBox_5.setObjectName("groupBox_5")
-        self.horizontalLayout_8 = QtWidgets.QHBoxLayout(self.groupBox_5)
-        self.horizontalLayout_8.setContentsMargins(0, 0, 0, 0)
-        self.horizontalLayout_8.setObjectName("horizontalLayout_8")
-        self.fileButton = QtWidgets.QPushButton(self.groupBox_5)
-        self.fileButton.setMinimumSize(QtCore.QSize(55, 28))
-        self.fileButton.setMaximumSize(QtCore.QSize(16777215, 28))
-        self.fileButton.setStyleSheet("QPushButton{font-family: \"Microsoft YaHei\";\n"
-"font-size: 14px;\n"
-"font-weight: bold;\n"
-"color:white;\n"
-"text-align: center center;\n"
-"padding-left: 5px;\n"
-"padding-right: 5px;\n"
-"padding-top: 4px;\n"
-"padding-bottom: 4px;\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-color: rgba(255, 255, 255, 255);\n"
-"border-radius: 3px;\n"
-"background-color: rgba(200, 200, 200,0);}\n"
-"\n"
-"QPushButton:focus{outline: none;}\n"
-"\n"
-"QPushButton::pressed{font-family: \"Microsoft YaHei\";\n"
-"                     font-size: 14px;\n"
-"                     font-weight: bold;\n"
-"                     color:rgb(200,200,200);\n"
-"                     text-align: center center;\n"
-"                     padding-left: 5px;\n"
-"                     padding-right: 5px;\n"
-"                     padding-top: 4px;\n"
-"                     padding-bottom: 4px;\n"
-"                     border-style: solid;\n"
-"                     border-width: 0px;\n"
-"                     border-color: rgba(255, 255, 255, 255);\n"
-"                     border-radius: 3px;\n"
-"                     background-color:  #bf513b;}\n"
-"\n"
-"QPushButton::disabled{font-family: \"Microsoft YaHei\";\n"
-"                     font-size: 14px;\n"
-"                     font-weight: bold;\n"
-"                     color:rgb(200,200,200);\n"
-"                     text-align: center center;\n"
-"                     padding-left: 5px;\n"
-"                     padding-right: 5px;\n"
-"                     padding-top: 4px;\n"
-"                     padding-bottom: 4px;\n"
-"                     border-style: solid;\n"
-"                     border-width: 0px;\n"
-"                     border-color: rgba(255, 255, 255, 255);\n"
-"                     border-radius: 3px;\n"
-"                     background-color:  #bf513b;}\n"
-"QPushButton::hover {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(48,148,243,80);}")
-        self.fileButton.setText("")
-        icon4 = QtGui.QIcon()
-        icon4.addPixmap(QtGui.QPixmap(":/img/icon/打开.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        self.fileButton.setIcon(icon4)
-        self.fileButton.setObjectName("fileButton")
-        self.horizontalLayout_8.addWidget(self.fileButton)
-        
-        icon5 = QtGui.QIcon()
-        icon5.addPixmap(QtGui.QPixmap(":/img/icon/摄像头开.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        
-        
-        icon6 = QtGui.QIcon()
-        icon6.addPixmap(QtGui.QPixmap(":/img/icon/实时视频流解析.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        
-        self.horizontalLayout_11.addWidget(self.groupBox_5)
-        self.horizontalLayout_9.addLayout(self.horizontalLayout_11)
-        self.verticalLayout_8.addLayout(self.horizontalLayout_9)
+
+        # -- 输入模式 --
+        self.verticalLayout_input = QtWidgets.QVBoxLayout()
+        self.verticalLayout_input.setContentsMargins(11, 5, 11, 5)
+        self.verticalLayout_input.setSpacing(6)
+        self.verticalLayout_input.setObjectName("verticalLayout_input")
+        self.horizontalLayout_inputMode = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_inputMode.setObjectName("horizontalLayout_inputMode")
+        self.label_inputMode = QtWidgets.QLabel(self.groupBox_8) # "输入模式" Label
+        self.label_inputMode.setMinimumSize(QtCore.QSize(80, 28))
+        self.label_inputMode.setMaximumSize(QtCore.QSize(80, 28))
+        self.label_inputMode.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
+        self.label_inputMode.setObjectName("label_inputMode")
+        self.horizontalLayout_inputMode.addWidget(self.label_inputMode)
+        self.inputModeComboBox = QtWidgets.QComboBox(self.groupBox_8) # Input Mode ComboBox
+        self.inputModeComboBox.setMinimumSize(QtCore.QSize(0, 28))
+        self.inputModeComboBox.setObjectName("inputModeComboBox")
+        # Items added in retranslateUi
+        self.horizontalLayout_inputMode.addWidget(self.inputModeComboBox)
+        self.verticalLayout_input.addLayout(self.horizontalLayout_inputMode)
+
+        # -- 动态输入源控件 --
+        self.inputSourceGroupBox = QtWidgets.QGroupBox(self.groupBox_8)
+        self.inputSourceGroupBox.setStyleSheet("QGroupBox { border: none; background: transparent; margin-top: 0px; padding: 0px; }")
+        self.inputSourceGroupBox.setTitle("")
+        self.inputSourceGroupBox.setObjectName("inputSourceGroupBox")
+        self.inputSourceLayout = QtWidgets.QVBoxLayout(self.inputSourceGroupBox)
+        self.inputSourceLayout.setContentsMargins(0, 0, 0, 0)
+        self.inputSourceLayout.setSpacing(5)
+        self.inputSourceLayout.setObjectName("inputSourceLayout")
+        # Icon for browse buttons
+        icon4 = QtGui.QIcon(); icon4.addPixmap(QtGui.QPixmap(":/img/icon/打开.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        # Infrared Row
+        self.horizontalLayout_infrared = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_infrared.setObjectName("horizontalLayout_infrared")
+        self.label_infrared = QtWidgets.QLabel(self.inputSourceGroupBox)
+        self.label_infrared.setMinimumSize(QtCore.QSize(80, 28))
+        self.label_infrared.setMaximumSize(QtCore.QSize(80, 28))
+        self.label_infrared.setStyleSheet("QLabel { font-size: 16px; font-family: \"Microsoft YaHei\"; color: rgb(218, 218, 218); background: transparent; }")
+        self.label_infrared.setObjectName("label_infrared")
+        self.horizontalLayout_infrared.addWidget(self.label_infrared)
+        self.infraredPathEdit = QtWidgets.QLineEdit(self.inputSourceGroupBox)
+        self.infraredPathEdit.setMinimumSize(QtCore.QSize(0, 28))
+        self.infraredPathEdit.setReadOnly(True)
+        self.infraredPathEdit.setObjectName("infraredPathEdit") # Use global style
+        self.horizontalLayout_infrared.addWidget(self.infraredPathEdit)
+        self.infraredBrowseButton = QtWidgets.QPushButton(self.inputSourceGroupBox)
+        self.infraredBrowseButton.setMinimumSize(QtCore.QSize(55, 28))
+        self.infraredBrowseButton.setMaximumSize(QtCore.QSize(55, 28))
+        self.infraredBrowseButton.setText("")
+        self.infraredBrowseButton.setIcon(icon4)
+        self.infraredBrowseButton.setObjectName("infraredBrowseButton") # Use global style or specific if needed
+        self.horizontalLayout_infrared.addWidget(self.infraredBrowseButton)
+        self.inputSourceLayout.addLayout(self.horizontalLayout_infrared)
+        # Thermal Row
+        self.horizontalLayout_thermal = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_thermal.setObjectName("horizontalLayout_thermal")
+        self.label_thermal = QtWidgets.QLabel(self.inputSourceGroupBox)
+        self.label_thermal.setMinimumSize(QtCore.QSize(80, 28))
+        self.label_thermal.setMaximumSize(QtCore.QSize(80, 28))
+        self.label_thermal.setStyleSheet("QLabel { font-size: 16px; font-family: \"Microsoft YaHei\"; color: rgb(218, 218, 218); background: transparent; }")
+        self.label_thermal.setObjectName("label_thermal")
+        self.horizontalLayout_thermal.addWidget(self.label_thermal)
+        self.thermalPathEdit = QtWidgets.QLineEdit(self.inputSourceGroupBox)
+        self.thermalPathEdit.setMinimumSize(QtCore.QSize(0, 28))
+        self.thermalPathEdit.setReadOnly(True)
+        self.thermalPathEdit.setObjectName("thermalPathEdit") # Use global style
+        self.horizontalLayout_thermal.addWidget(self.thermalPathEdit)
+        self.thermalBrowseButton = QtWidgets.QPushButton(self.inputSourceGroupBox)
+        self.thermalBrowseButton.setMinimumSize(QtCore.QSize(55, 28))
+        self.thermalBrowseButton.setMaximumSize(QtCore.QSize(55, 28))
+        self.thermalBrowseButton.setText("")
+        self.thermalBrowseButton.setIcon(icon4)
+        self.thermalBrowseButton.setObjectName("thermalBrowseButton") # Use global style or specific if needed
+        self.horizontalLayout_thermal.addWidget(self.thermalBrowseButton)
+        self.inputSourceLayout.addLayout(self.horizontalLayout_thermal)
+        self.verticalLayout_input.addWidget(self.inputSourceGroupBox)
+        self.verticalLayout_8.addLayout(self.verticalLayout_input) # Add input section to main panel layout
+
+        # -- 启用去烟 --
+        self.horizontalLayout_dehaze = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_dehaze.setContentsMargins(11, 0, 11, 5) # Add padding (bottom)
+        self.horizontalLayout_dehaze.setObjectName("horizontalLayout_dehaze")
+        self.label_dehaze = QtWidgets.QLabel(self.groupBox_8) # "启用去烟" Label
+        self.label_dehaze.setMinimumSize(QtCore.QSize(80, 28)) # Align with others
+        self.label_dehaze.setMaximumSize(QtCore.QSize(80, 28))
+        self.label_dehaze.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
+        self.label_dehaze.setObjectName("label_dehaze")
+        self.horizontalLayout_dehaze.addWidget(self.label_dehaze)
+        self.dehazeCheckBox = QtWidgets.QCheckBox(self.groupBox_8) # Dehaze CheckBox
+        self.dehazeCheckBox.setText("") # Text set in retranslateUi
+        self.dehazeCheckBox.setChecked(False)
+        self.dehazeCheckBox.setObjectName("dehazeCheckBox") # Use global style
+        self.horizontalLayout_dehaze.addWidget(self.dehazeCheckBox)
+        self.horizontalLayout_dehaze.addStretch() # Push checkbox left
+        self.verticalLayout_8.addLayout(self.horizontalLayout_dehaze)
+
+        # -- IoU --
         self.verticalLayout_3 = QtWidgets.QVBoxLayout()
-        self.verticalLayout_3.setContentsMargins(11, -1, 11, -1)
+        self.verticalLayout_3.setContentsMargins(11, 5, 11, 5)
         self.verticalLayout_3.setSpacing(4)
         self.verticalLayout_3.setObjectName("verticalLayout_3")
-        self.label_2 = QtWidgets.QLabel(self.groupBox_8)
-        self.label_2.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_2 = QtWidgets.QLabel(self.groupBox_8) # "IoU阈值" Label
+        self.label_2.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_2.setObjectName("label_2")
         self.verticalLayout_3.addWidget(self.label_2)
         self.horizontalLayout_4 = QtWidgets.QHBoxLayout()
         self.horizontalLayout_4.setSpacing(5)
         self.horizontalLayout_4.setObjectName("horizontalLayout_4")
         self.iouSpinBox = QtWidgets.QDoubleSpinBox(self.groupBox_8)
-        self.iouSpinBox.setMinimumSize(QtCore.QSize(50, 0))
-        self.iouSpinBox.setMaximumSize(QtCore.QSize(50, 16777215))
-        self.iouSpinBox.setStyleSheet("QDoubleSpinBox{\n"
-"background:rgba(200, 200, 200,50);\n"
-"color:white;\n"
-"font-size: 14px;\n"
-"font-family: \"Microsoft YaHei UI\";\n"
-"border-style: solid;\n"
-"border-width: 1px;\n"
-"border-color: rgba(200, 200, 200,100);\n"
-"border-radius: 3px;}\n"
-"\n"
-"QDoubleSpinBox::down-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"QDoubleSpinBox::down-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"\n"
-"QDoubleSpinBox::up-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"QDoubleSpinBox::up-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"")
+        self.iouSpinBox.setMinimumSize(QtCore.QSize(50, 28)) # Ensure min height
+        self.iouSpinBox.setMaximumSize(QtCore.QSize(50, 28)) # Ensure max height
+        self.iouSpinBox.setObjectName("iouSpinBox") # Use global style
         self.iouSpinBox.setMaximum(1.0)
         self.iouSpinBox.setSingleStep(0.01)
         self.iouSpinBox.setProperty("value", 0.45)
-        self.iouSpinBox.setObjectName("iouSpinBox")
         self.horizontalLayout_4.addWidget(self.iouSpinBox)
         self.iouSlider = QtWidgets.QSlider(self.groupBox_8)
-        self.iouSlider.setStyleSheet("QSlider{\n"
-"border-color: #bcbcbc;\n"
-"color:#d9d9d9;\n"
-"}\n"
-"QSlider::groove:horizontal {                                \n"
-"     border: 1px solid #999999;                             \n"
-"     height: 3px;                                           \n"
-"    margin: 0px 0;                                         \n"
-"     left: 5px; right: 5px; \n"
-" }\n"
-"QSlider::handle:horizontal {                               \n"
-"     border: 0px ; \n"
-"     border-image: url(:/img/icon/圆.png);\n"
-"     width:15px;\n"
-"     margin: -7px -7px -7px -7px;                  \n"
-"} \n"
-"QSlider::add-page:horizontal{\n"
-"background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9); \n"
-"\n"
-"}\n"
-"QSlider::sub-page:horizontal{                               \n"
-" background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #373737, stop:0.25 #373737, stop:0.5 #373737, stop:1 #373737);                     \n"
-"}")
+        self.iouSlider.setMinimumSize(QtCore.QSize(0, 28)) # Ensure min height
         self.iouSlider.setMaximum(100)
         self.iouSlider.setProperty("value", 45)
         self.iouSlider.setOrientation(QtCore.Qt.Horizontal)
-        self.iouSlider.setObjectName("iouSlider")
+        self.iouSlider.setObjectName("iouSlider") # Use global style
         self.horizontalLayout_4.addWidget(self.iouSlider)
         self.verticalLayout_3.addLayout(self.horizontalLayout_4)
         self.verticalLayout_8.addLayout(self.verticalLayout_3)
+
+        # -- 置信度 --
         self.verticalLayout = QtWidgets.QVBoxLayout()
-        self.verticalLayout.setContentsMargins(11, -1, 11, -1)
+        self.verticalLayout.setContentsMargins(11, 5, 11, 5)
         self.verticalLayout.setSpacing(4)
         self.verticalLayout.setObjectName("verticalLayout")
-        self.label = QtWidgets.QLabel(self.groupBox_8)
-        self.label.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label = QtWidgets.QLabel(self.groupBox_8) # "置信度" Label
+        self.label.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label.setObjectName("label")
         self.verticalLayout.addWidget(self.label)
         self.horizontalLayout_3 = QtWidgets.QHBoxLayout()
         self.horizontalLayout_3.setSpacing(5)
         self.horizontalLayout_3.setObjectName("horizontalLayout_3")
         self.confSpinBox = QtWidgets.QDoubleSpinBox(self.groupBox_8)
-        self.confSpinBox.setMinimumSize(QtCore.QSize(50, 0))
-        self.confSpinBox.setMaximumSize(QtCore.QSize(50, 16777215))
+        self.confSpinBox.setMinimumSize(QtCore.QSize(50, 28)) # Ensure min height
+        self.confSpinBox.setMaximumSize(QtCore.QSize(50, 28)) # Ensure max height
         self.confSpinBox.setFocusPolicy(QtCore.Qt.ClickFocus)
-        self.confSpinBox.setStyleSheet("QDoubleSpinBox{\n"
-"background:rgba(200, 200, 200,50);\n"
-"color:white;\n"
-"font-size: 14px;\n"
-"font-family: \"Microsoft YaHei UI\";\n"
-"border-style: solid;\n"
-"border-width: 1px;\n"
-"border-color: rgba(200, 200, 200,100);\n"
-"border-radius: 3px;}\n"
-"\n"
-"QDoubleSpinBox::down-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"QDoubleSpinBox::down-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"\n"
-"QDoubleSpinBox::up-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"QDoubleSpinBox::up-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"")
+        self.confSpinBox.setObjectName("confSpinBox") # Use global style
         self.confSpinBox.setMaximum(1.0)
         self.confSpinBox.setSingleStep(0.01)
         self.confSpinBox.setProperty("value", 0.25)
-        self.confSpinBox.setObjectName("confSpinBox")
         self.horizontalLayout_3.addWidget(self.confSpinBox)
         self.confSlider = QtWidgets.QSlider(self.groupBox_8)
-        self.confSlider.setStyleSheet("QSlider{\n"
-"border-color: #bcbcbc;\n"
-"color:#d9d9d9;\n"
-"}\n"
-"QSlider::groove:horizontal {                                \n"
-"     border: 1px solid #999999;                             \n"
-"     height: 3px;                                           \n"
-"    margin: 0px 0;                                         \n"
-"     left: 5px; right: 5px; \n"
-" }\n"
-"QSlider::handle:horizontal {                               \n"
-"     border: 0px ; \n"
-"     border-image: url(:/img/icon/圆.png);\n"
-"     width:15px;\n"
-"     margin: -7px -7px -7px -7px;                  \n"
-"} \n"
-"QSlider::add-page:horizontal{\n"
-"background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9); \n"
-"\n"
-"}\n"
-"QSlider::sub-page:horizontal{                               \n"
-" background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #373737, stop:0.25 #373737, stop:0.5 #373737, stop:1 #373737);                     \n"
-"}")
+        self.confSlider.setMinimumSize(QtCore.QSize(0, 28)) # Ensure min height
         self.confSlider.setMaximum(100)
         self.confSlider.setProperty("value", 25)
         self.confSlider.setOrientation(QtCore.Qt.Horizontal)
         self.confSlider.setTickPosition(QtWidgets.QSlider.NoTicks)
-        self.confSlider.setObjectName("confSlider")
+        self.confSlider.setObjectName("confSlider") # Use global style
         self.horizontalLayout_3.addWidget(self.confSlider)
         self.verticalLayout.addLayout(self.horizontalLayout_3)
         self.verticalLayout_8.addLayout(self.verticalLayout)
+
+        # -- 速度/延迟 --
         self.verticalLayout_5 = QtWidgets.QVBoxLayout()
-        self.verticalLayout_5.setContentsMargins(11, -1, 11, -1)
+        self.verticalLayout_5.setContentsMargins(11, 5, 11, 5)
         self.verticalLayout_5.setSpacing(4)
         self.verticalLayout_5.setObjectName("verticalLayout_5")
-        self.horizontalLayout_14 = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_14 = QtWidgets.QHBoxLayout() # Label + CheckBox
         self.horizontalLayout_14.setObjectName("horizontalLayout_14")
-        self.label_8 = QtWidgets.QLabel(self.groupBox_8)
-        self.label_8.setMaximumSize(QtCore.QSize(80, 16777215))
-        self.label_8.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_8 = QtWidgets.QLabel(self.groupBox_8) # "速度/延迟" Label
+        self.label_8.setMaximumSize(QtCore.QSize(80, 28)) # Fixed width for label
+        self.label_8.setStyleSheet("QLabel { font-size: 18px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_8.setObjectName("label_8")
         self.horizontalLayout_14.addWidget(self.label_8)
-        self.checkBox = QtWidgets.QCheckBox(self.groupBox_8)
-        self.checkBox.setStyleSheet("\n"
-"QCheckBox\n"
-"{font-size: 16px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);;}\n"
-"\n"
-"QCheckBox::indicator {\n"
-"    width: 20px;\n"
-"    height: 20px;\n"
-"}\n"
-"QCheckBox::indicator:unchecked {\n"
-"    image: url(:/img/icon/button-off.png);\n"
-"}\n"
-"\n"
-"QCheckBox::indicator:checked {\n"
-"    \n"
-"    image: url(:/img/icon/button-on.png);\n"
-"}\n"
-"")
-        self.checkBox.setChecked(True)
-        self.checkBox.setObjectName("checkBox")
+        self.checkBox = QtWidgets.QCheckBox(self.groupBox_8) # "启用延迟" CheckBox
+        self.checkBox.setChecked(True) # Default enabled
+        self.checkBox.setObjectName("checkBox") # Use global style
         self.horizontalLayout_14.addWidget(self.checkBox)
+        self.horizontalLayout_14.addStretch() # Push checkbox left
         self.verticalLayout_5.addLayout(self.horizontalLayout_14)
-        self.horizontalLayout_13 = QtWidgets.QHBoxLayout()
+        self.horizontalLayout_13 = QtWidgets.QHBoxLayout() # SpinBox + Slider
         self.horizontalLayout_13.setSpacing(5)
         self.horizontalLayout_13.setObjectName("horizontalLayout_13")
-        self.rateSpinBox = QtWidgets.QSpinBox(self.groupBox_8)
-        self.rateSpinBox.setMinimumSize(QtCore.QSize(50, 0))
-        self.rateSpinBox.setMaximumSize(QtCore.QSize(50, 16777215))
+        self.rateSpinBox = QtWidgets.QSpinBox(self.groupBox_8) # Delay SpinBox
+        self.rateSpinBox.setMinimumSize(QtCore.QSize(50, 28)) # Ensure min height
+        self.rateSpinBox.setMaximumSize(QtCore.QSize(50, 28)) # Ensure max height
         self.rateSpinBox.setFocusPolicy(QtCore.Qt.ClickFocus)
-        self.rateSpinBox.setStyleSheet("QSpinBox{\n"
-"background:rgba(200, 200, 200,50);\n"
-"color:white;\n"
-"font-size: 14px;\n"
-"font-family: \"Microsoft YaHei UI\";\n"
-"border-style: solid;\n"
-"border-width: 1px;\n"
-"border-color: rgba(200, 200, 200,100);\n"
-"border-radius: 3px;}\n"
-"\n"
-"QSpinBox::down-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"QDoubleSpinBox::down-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表展开.png);}\n"
-"\n"
-"QSpinBox::up-button{\n"
-"background:rgba(200, 200, 200,0);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"QSpinBox::up-button::hover{\n"
-"background:rgba(200, 200, 200,100);\n"
-"border-image: url(:/img/icon/箭头_列表收起.png);}\n"
-"")
+        self.rateSpinBox.setObjectName("rateSpinBox") # Use global style
         self.rateSpinBox.setMinimum(1)
-        self.rateSpinBox.setMaximum(20)
+        self.rateSpinBox.setMaximum(20) # Example range
         self.rateSpinBox.setSingleStep(1)
         self.rateSpinBox.setProperty("value", 1)
-        self.rateSpinBox.setObjectName("rateSpinBox")
         self.horizontalLayout_13.addWidget(self.rateSpinBox)
-        self.rateSlider = QtWidgets.QSlider(self.groupBox_8)
-        self.rateSlider.setStyleSheet("QSlider{\n"
-"border-color: #bcbcbc;\n"
-"color:#d9d9d9;\n"
-"}\n"
-"QSlider::groove:horizontal {                                \n"
-"     border: 1px solid #999999;                             \n"
-"     height: 3px;                                           \n"
-"    margin: 0px 0;                                         \n"
-"     left: 5px; right: 5px; \n"
-" }\n"
-"QSlider::handle:horizontal {                               \n"
-"     border: 0px ; \n"
-"     border-image: url(:/img/icon/圆.png);\n"
-"     width:15px;\n"
-"     margin: -7px -7px -7px -7px;                  \n"
-"} \n"
-"QSlider::add-page:horizontal{\n"
-"background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #373737, stop:0.25 #373737, stop:0.5 #373737, stop:1 #373737); \n"
-"\n"
-"}\n"
-"QSlider::sub-page:horizontal{                               \n"
-" background: qlineargradient(spread:pad, x1:0, y1:1, x2:0, y2:0, stop:0 #d9d9d9, stop:0.25 #d9d9d9, stop:0.5 #d9d9d9, stop:1 #d9d9d9);                     \n"
-"}")
-        self.rateSlider.setMinimum(1) 
-        self.rateSlider.setMaximum(10)
-        self.rateSlider.setSingleStep(1) 
+        self.rateSlider = QtWidgets.QSlider(self.groupBox_8) # Delay Slider
+        self.rateSlider.setMinimumSize(QtCore.QSize(0, 28)) # Ensure min height
+        self.rateSlider.setMinimum(1)
+        self.rateSlider.setMaximum(20) # Match SpinBox range
+        self.rateSlider.setSingleStep(1)
         self.rateSlider.setPageStep(1)
         self.rateSlider.setProperty("value", 1)
         self.rateSlider.setOrientation(QtCore.Qt.Horizontal)
         self.rateSlider.setTickPosition(QtWidgets.QSlider.NoTicks)
-        self.rateSlider.setObjectName("rateSlider")
+        self.rateSlider.setObjectName("rateSlider") # Use global style
         self.horizontalLayout_13.addWidget(self.rateSlider)
         self.verticalLayout_5.addLayout(self.horizontalLayout_13)
         self.verticalLayout_8.addLayout(self.verticalLayout_5)
+
+        # -- 自动保存结果 --
         self.groupBox_6 = QtWidgets.QGroupBox(self.groupBox_8)
-        self.groupBox_6.setMinimumSize(QtCore.QSize(0, 0))
+        self.groupBox_6.setMinimumSize(QtCore.QSize(0, 42)) # Give it some min height
         self.groupBox_6.setMaximumSize(QtCore.QSize(16777215, 42))
-        self.groupBox_6.setStyleSheet("#groupBox_6{\n"
-"border: 0px solid #42adff;\n"
-"border-radius:0px;}")
+        self.groupBox_6.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; padding: 0px; }") # No border/bg
         self.groupBox_6.setTitle("")
         self.groupBox_6.setObjectName("groupBox_6")
         self.horizontalLayout_36 = QtWidgets.QHBoxLayout(self.groupBox_6)
         self.horizontalLayout_36.setContentsMargins(11, 0, 11, 0)
         self.horizontalLayout_36.setObjectName("horizontalLayout_36")
-        self.saveCheckBox = QtWidgets.QCheckBox(self.groupBox_6)
-        self.saveCheckBox.setStyleSheet("\n"
-"QCheckBox\n"
-"{font-size: 18px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);;}\n"
-"\n"
-"QCheckBox::indicator {\n"
-"    width: 20px;\n"
-"    height: 20px;\n"
-"}\n"
-"QCheckBox::indicator:unchecked {\n"
-"    image: url(:/img/icon/button-off.png);\n"
-"}\n"
-"\n"
-"QCheckBox::indicator:checked {\n"
-"    \n"
-"    image: url(:/img/icon/button-on.png);\n"
-"}\n"
-"")
-        self.saveCheckBox.setChecked(True)
-        self.saveCheckBox.setObjectName("saveCheckBox")
+        self.saveCheckBox = QtWidgets.QCheckBox(self.groupBox_6) # "自动保存结果" CheckBox
+        self.saveCheckBox.setChecked(True) # Default checked
+        self.saveCheckBox.setObjectName("saveCheckBox") # Use global style
         self.horizontalLayout_36.addWidget(self.saveCheckBox)
+        self.horizontalLayout_36.addStretch() # Push left
         self.verticalLayout_8.addWidget(self.groupBox_6)
+
+        # -- 结果统计 --
         self.verticalLayout_7 = QtWidgets.QVBoxLayout()
-        self.verticalLayout_7.setContentsMargins(-1, 0, -1, 0)
+        self.verticalLayout_7.setContentsMargins(0, 0, 0, 0) # No external margins for this section
+        self.verticalLayout_7.setSpacing(0) # No spacing between header and list
         self.verticalLayout_7.setObjectName("verticalLayout_7")
+        # Results Header
         self.groupBox_9 = QtWidgets.QGroupBox(self.groupBox_8)
         self.groupBox_9.setMinimumSize(QtCore.QSize(0, 42))
         self.groupBox_9.setMaximumSize(QtCore.QSize(16777215, 42))
-        self.groupBox_9.setStyleSheet("#groupBox_9{\n"
-"border: 0px solid #42adff;\n"
-"border-top: 1px solid rgba(200, 200, 200,100);\n"
-"border-bottom: 1px solid rgba(200, 200, 200,100);\n"
-"border-radius:0px;}")
         self.groupBox_9.setTitle("")
-        self.groupBox_9.setObjectName("groupBox_9")
+        self.groupBox_9.setObjectName("groupBox_9") # Style applied globally or specifically later
         self.horizontalLayout_38 = QtWidgets.QHBoxLayout(self.groupBox_9)
         self.horizontalLayout_38.setContentsMargins(11, 0, 11, 0)
         self.horizontalLayout_38.setObjectName("horizontalLayout_38")
-        self.label_11 = QtWidgets.QLabel(self.groupBox_9)
-        self.label_11.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 22px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_11 = QtWidgets.QLabel(self.groupBox_9) # "结果统计" Label
+        self.label_11.setStyleSheet("QLabel { font-size: 22px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_11.setObjectName("label_11")
         self.horizontalLayout_38.addWidget(self.label_11)
-        spacerItem2 = QtWidgets.QSpacerItem(37, 39, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
-        self.horizontalLayout_38.addItem(spacerItem2)
+        spacerItem_results = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        self.horizontalLayout_38.addItem(spacerItem_results)
         self.verticalLayout_7.addWidget(self.groupBox_9)
+        # Results List Area
         self.groupBox_10 = QtWidgets.QGroupBox(self.groupBox_8)
-        self.groupBox_10.setMinimumSize(QtCore.QSize(0, 42))
-        self.groupBox_10.setMaximumSize(QtCore.QSize(16777215, 16777215))
-        self.groupBox_10.setStyleSheet("#groupBox_10{\n"
-"border: 0px solid #42adff;\n"
-"\n"
-"border-radius:0px;}")
+        self.groupBox_10.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; padding:0px; }") # No border/bg
         self.groupBox_10.setTitle("")
         self.groupBox_10.setObjectName("groupBox_10")
         self.horizontalLayout_39 = QtWidgets.QHBoxLayout(self.groupBox_10)
-        self.horizontalLayout_39.setContentsMargins(11, 0, 11, 0)
+        self.horizontalLayout_39.setContentsMargins(11, 5, 11, 5) # Add padding around list
         self.horizontalLayout_39.setObjectName("horizontalLayout_39")
-        self.resultWidget = QtWidgets.QListWidget(self.groupBox_10)
-        self.resultWidget.setStyleSheet("QListWidget{\n"
-"background-color: rgba(12, 28, 77, 0);\n"
-"\n"
-"border-radius:0px;\n"
-"font-family: \"Microsoft YaHei\";\n"
-"font-size: 16px;\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
-        self.resultWidget.setObjectName("resultWidget")
+        self.resultWidget = QtWidgets.QListWidget(self.groupBox_10) # Results ListWidget
+        self.resultWidget.setObjectName("resultWidget") # Use global style
         self.horizontalLayout_39.addWidget(self.resultWidget)
         self.verticalLayout_7.addWidget(self.groupBox_10)
-        self.verticalLayout_7.setStretch(1, 1)
-        self.verticalLayout_8.addLayout(self.verticalLayout_7)
+        self.verticalLayout_7.setStretch(1, 1) # Make list area expand
+        self.verticalLayout_8.addLayout(self.verticalLayout_7) # Add results section to main panel layout
+
+        # Add a stretch at the bottom of the left panel
+        self.verticalLayout_8.addStretch(1)
+
+        # Add left panel (groupBox_8) to the main horizontal layout
         self.horizontalLayout_7.addWidget(self.groupBox_8)
 
-        # Add the right vertical layout to the horizontal layout
-        self.horizontalLayout_7.addLayout(self.verticalLayout_right)
+        # == 右侧区域 (视频 + 图表) ==
+        self.verticalLayout_right = QtWidgets.QVBoxLayout()
+        self.verticalLayout_right.setContentsMargins(0, 0, 0, 0) # No external margins
+        self.verticalLayout_right.setSpacing(10) # Spacing between video and charts
+        self.verticalLayout_right.setObjectName("verticalLayout_right")
 
-        # Define the video area group box (This block defines the actual groupBox_201 content)
-        self.groupBox_201 = QtWidgets.QGroupBox(self.groupBox_18)
-        self.groupBox_201.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent; /* 设置透明背景 */
-                border: 1px solid rgba(65, 173, 255, 0.8); /* 浅蓝色边框 */
-                border-radius: 5px;
-                margin-top: 10px;
-                margin-bottom: 10px;
-            }
-        """)
-        self.groupBox_201.setTitle("")
+        # -- 视频区 --
+        self.groupBox_201 = QtWidgets.QGroupBox(self.groupBox_18) # Parent is main groupbox
+        self.groupBox_201.setTitle("") # Title set in retranslateUi
         self.groupBox_201.setObjectName("groupBox_201")
         self.verticalLayout_4 = QtWidgets.QVBoxLayout(self.groupBox_201)
-        self.verticalLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.verticalLayout_4.setContentsMargins(0, 0, 0, 0) # No internal margins?
+        self.verticalLayout_4.setSpacing(5) # Spacing between header, splitter, controls
         self.verticalLayout_4.setObjectName("verticalLayout_4")
+
+        # Video Header
         self.groupBox_3 = QtWidgets.QGroupBox(self.groupBox_201)
         self.groupBox_3.setMinimumSize(QtCore.QSize(0, 42))
         self.groupBox_3.setMaximumSize(QtCore.QSize(16777215, 42))
-        self.groupBox_3.setStyleSheet("#groupBox_3{\n"
-"border: 0px solid #42adff;\n"
-"border-bottom: 1px solid rgba(200, 200, 200,100);\n"
-"border-radius:0px;}")
         self.groupBox_3.setTitle("")
-        self.groupBox_3.setObjectName("groupBox_3")
+        self.groupBox_3.setObjectName("groupBox_3") # Style applied globally or specifically later
         self.horizontalLayout_6 = QtWidgets.QHBoxLayout(self.groupBox_3)
         self.horizontalLayout_6.setContentsMargins(11, 0, 11, 0)
         self.horizontalLayout_6.setObjectName("horizontalLayout_6")
-        self.label_6 = QtWidgets.QLabel(self.groupBox_3)
-        self.label_6.setMinimumSize(QtCore.QSize(0, 0))
-        self.label_6.setMaximumSize(QtCore.QSize(16777215, 40))
-        self.label_6.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 22px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.label_6 = QtWidgets.QLabel(self.groupBox_3) # "实时预览" Label
+        self.label_6.setStyleSheet("QLabel { font-size: 22px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.label_6.setObjectName("label_6")
         self.horizontalLayout_6.addWidget(self.label_6)
         spacerItem3 = QtWidgets.QSpacerItem(40, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         self.horizontalLayout_6.addItem(spacerItem3)
-        self.fps_label = QtWidgets.QLabel(self.groupBox_3)
+        self.fps_label = QtWidgets.QLabel(self.groupBox_3) # FPS Label
         self.fps_label.setMinimumSize(QtCore.QSize(100, 40))
         self.fps_label.setMaximumSize(QtCore.QSize(100, 40))
-        self.fps_label.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 20px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: bold;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.fps_label.setStyleSheet("QLabel { font-size: 20px; font-family: \"Microsoft YaHei\"; font-weight: bold; color: rgb(218, 218, 218); background: transparent; }")
         self.fps_label.setText("")
         self.fps_label.setAlignment(QtCore.Qt.AlignCenter)
         self.fps_label.setObjectName("fps_label")
         self.horizontalLayout_6.addWidget(self.fps_label)
         self.verticalLayout_4.addWidget(self.groupBox_3)
-        self.splitter = QtWidgets.QSplitter(self.groupBox_201)
+
+        # Video Display Splitter (Horizontal: Left Vertical Splitter vs Right Output)
+        self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal, self.groupBox_201)
         self.splitter.setEnabled(True)
-        self.splitter.setStyleSheet("""
-            QSplitter::handle {
-                background: #415a77;
-                margin: 2px;
-            }
-        """)
-        self.splitter.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.splitter.setLineWidth(10)
-        self.splitter.setOrientation(QtCore.Qt.Horizontal)
-        self.splitter.setHandleWidth(2)
-        self.splitter.setObjectName("splitter")
-        self.raw_video = Label_click_Mouse(self.splitter)
-        self.raw_video.setEnabled(True)
-        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(self.raw_video.sizePolicy().hasHeightForWidth())
-        self.raw_video.setSizePolicy(sizePolicy)
-        self.raw_video.setMinimumSize(QtCore.QSize(300, 200))
-        font = QtGui.QFont()
-        font.setFamily("微软雅黑")
-        font.setPointSize(36)
-        self.raw_video.setFont(font)
-        self.raw_video.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
-        self.raw_video.setStyleSheet("color: rgb(218, 218, 218);\n"
-"border: 1px solid rgba(65, 173, 255, 0.3);\n"
-"border-radius: 4px;\n"
-"padding: 1px;")
-        self.raw_video.setText("")
-        self.raw_video.setScaledContents(False)
-        self.raw_video.setAlignment(QtCore.Qt.AlignCenter)
-        self.raw_video.setObjectName("raw_video")
+        self.splitter.setHandleWidth(2) # Thin handle
+        self.splitter.setObjectName("splitter") # Style applied globally or specifically later
+
+        # Left Vertical Splitter (Top Infrared vs Bottom Thermal)
+        self.leftSplitter = QtWidgets.QSplitter(QtCore.Qt.Vertical, self.splitter)
+        self.leftSplitter.setHandleWidth(2) # Thin handle
+        self.leftSplitter.setObjectName("leftSplitter") # Style applied globally or specifically later
+
+        # Video Labels (Common properties)
+        font_video = QtGui.QFont(); font_video.setFamily("微软雅黑"); font_video.setPointSize(24)
+        sizePolicy_video = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
+        sizePolicy_video.setHorizontalStretch(0); sizePolicy_video.setVerticalStretch(0)
+
+        # Infrared Video Label (Top Left)
+        self.infrared_video_label = Label_click_Mouse(self.leftSplitter)
+        self.infrared_video_label.setEnabled(True)
+        self.infrared_video_label.setSizePolicy(sizePolicy_video)
+        self.infrared_video_label.setMinimumSize(QtCore.QSize(200, 150))
+        self.infrared_video_label.setFont(font_video)
+        self.infrared_video_label.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
+        self.infrared_video_label.setObjectName("infrared_video_label") # Use global style or specific later
+        self.infrared_video_label.setText("") # Text set in retranslateUi
+        self.infrared_video_label.setScaledContents(True) # Scale contents
+        self.infrared_video_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.leftSplitter.addWidget(self.infrared_video_label)
+
+        # Thermal Video Label (Bottom Left)
+        self.thermal_video_label = Label_click_Mouse(self.leftSplitter)
+        self.thermal_video_label.setEnabled(True)
+        self.thermal_video_label.setSizePolicy(sizePolicy_video)
+        self.thermal_video_label.setMinimumSize(QtCore.QSize(200, 150))
+        self.thermal_video_label.setFont(font_video)
+        self.thermal_video_label.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
+        self.thermal_video_label.setObjectName("thermal_video_label") # Use global style or specific later
+        self.thermal_video_label.setText("") # Text set in retranslateUi
+        self.thermal_video_label.setScaledContents(True) # Scale contents
+        self.thermal_video_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.leftSplitter.addWidget(self.thermal_video_label)
+
+        # Output Video Label (Right)
         self.out_video = Label_click_Mouse(self.splitter)
         self.out_video.setEnabled(True)
-        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(self.out_video.sizePolicy().hasHeightForWidth())
-        self.out_video.setSizePolicy(sizePolicy)
+        self.out_video.setSizePolicy(sizePolicy_video)
         self.out_video.setMinimumSize(QtCore.QSize(300, 200))
-        font = QtGui.QFont()
-        font.setFamily("微软雅黑")
-        font.setPointSize(36)
-        self.out_video.setFont(font)
+        font_video_out = QtGui.QFont(); font_video_out.setFamily("微软雅黑"); font_video_out.setPointSize(36) # Larger font?
+        self.out_video.setFont(font_video_out)
         self.out_video.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
-        self.out_video.setStyleSheet("color: rgb(218, 218, 218);\n"
-"border: 1px solid rgba(65, 173, 255, 0.3);\n"
-"border-radius: 4px;\n"
-"padding: 1px;")
-        self.out_video.setText("")
-        self.out_video.setScaledContents(False)
+        self.out_video.setObjectName("out_video") # Use global style or specific later
+        self.out_video.setText("") # Text set in retranslateUi
+        self.out_video.setScaledContents(True) # Scale contents
         self.out_video.setAlignment(QtCore.Qt.AlignCenter)
-        self.out_video.setObjectName("out_video")
+        self.splitter.addWidget(self.out_video) # Add output video to horizontal splitter
+
+        # Add the main splitter to the video area layout
         self.verticalLayout_4.addWidget(self.splitter)
+        # Set initial splitter sizes (example: equal split left/right, equal split top/bottom)
+        total_width = self.splitter.size().width()
+        total_height_left = self.leftSplitter.size().height()
+        self.splitter.setSizes([total_width // 2, total_width // 2])
+        self.leftSplitter.setSizes([total_height_left // 2, total_height_left // 2])
+
+
+        # Video Controls
         self.horizontalLayout_12 = QtWidgets.QHBoxLayout()
-        self.horizontalLayout_12.setContentsMargins(11, -1, 11, -1)
+        self.horizontalLayout_12.setContentsMargins(11, 5, 11, 5) # Add padding
         self.horizontalLayout_12.setObjectName("horizontalLayout_12")
-        
-        # 添加运行按钮
+        # Run/Pause Button
         self.runButton = QtWidgets.QPushButton(self.groupBox_201)
         self.runButton.setMinimumSize(QtCore.QSize(40, 40))
-        self.runButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::hover {\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        icon7 = QtGui.QIcon()
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
-        icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
+        self.runButton.setMaximumSize(QtCore.QSize(40, 40))
+        icon7 = QtGui.QIcon(); icon7.addPixmap(QtGui.QPixmap(":/img/icon/运行.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off); icon7.addPixmap(QtGui.QPixmap(":/img/icon/暂停.png"), QtGui.QIcon.Normal, QtGui.QIcon.On)
         self.runButton.setIcon(icon7)
         self.runButton.setIconSize(QtCore.QSize(30, 30))
         self.runButton.setCheckable(True)
-        self.runButton.setObjectName("runButton")
+        self.runButton.setObjectName("runButton") # Use global style or specific later
         self.horizontalLayout_12.addWidget(self.runButton)
-        
-        # 添加倍速播放控制
+        # Speed Label
         self.speedLabel = QtWidgets.QLabel(self.groupBox_201)
-        self.speedLabel.setStyleSheet("QLabel {\n"
-"    color: rgb(218, 218, 218);\n"
-"    font-size: 14px;\n"
-"}")
-        self.speedLabel.setText("倍速:")
+        self.speedLabel.setObjectName("speedLabel") # Use global style
         self.horizontalLayout_12.addWidget(self.speedLabel)
-        
+        # Speed ComboBox
         self.speedComboBox = QtWidgets.QComboBox(self.groupBox_201)
-        self.speedComboBox.setMinimumSize(QtCore.QSize(80, 30))
-        self.speedComboBox.setStyleSheet("QComboBox {\n"
-"    background-color: rgba(75, 75, 75, 200);\n"
-"    color: rgb(218, 218, 218);\n"
-"    border: 1px solid rgba(200, 200, 200, 100);\n"
-"    border-radius: 4px;\n"
-"}\n"
-"QComboBox::drop-down {\n"
-"    border: none;\n"
-"}\n"
-"QComboBox::down-arrow {\n"
-"    image: url(:/img/icon/下拉.png);\n"
-"    width: 12px;\n"
-"    height: 12px;\n"
-"}")
+        self.speedComboBox.setMinimumSize(QtCore.QSize(80, 30)) # Ensure min height
+        self.speedComboBox.setObjectName("speedComboBox") # Use global style
         self.speedComboBox.addItems(["0.5x", "1.0x", "1.5x", "2.0x", "3.0x"])
         self.speedComboBox.setCurrentText("1.0x")
         self.horizontalLayout_12.addWidget(self.speedComboBox)
-        
-        # 添加进度条
+        # Progress Bar
         self.progressBar = QtWidgets.QSlider(self.groupBox_201)
-        self.progressBar.setMinimumSize(QtCore.QSize(0, 20))
-        self.progressBar.setStyleSheet("QSlider::groove:horizontal {\n"
-"    border: 1px solid #999999;\n"
-"    height: 8px;\n"
-"    background: rgba(215, 215, 215, 100);\n"
-"    margin: 2px 0;\n"
-"}\n"
-"QSlider::handle:horizontal {\n"
-"    background: rgba(55, 55, 55, 200);\n"
-"    border: 1px solid #5c5c5c;\n"
-"    width: 18px;\n"
-"    margin: -2px 0;\n"
-"    border-radius: 3px;\n"
-"}\n"
-"QSlider::sub-page:horizontal {\n"
-"    background: rgba(55, 55, 55, 200);\n"
-"    border: 1px solid #777;\n"
-"    height: 8px;\n"
-"    border-radius: 4px;\n"
-"}")
+        self.progressBar.setMinimumSize(QtCore.QSize(0, 20)) # Ensure min height
         self.progressBar.setOrientation(QtCore.Qt.Horizontal)
-        self.progressBar.setObjectName("progressBar")
+        self.progressBar.setProperty("value", 0) # Start at 0
+        self.progressBar.setObjectName("progressBar") # Use global style
         self.horizontalLayout_12.addWidget(self.progressBar)
-        
-        # 添加导出按钮
+        # Export Button
         self.exportButton = QtWidgets.QPushButton(self.groupBox_201)
         self.exportButton.setMinimumSize(QtCore.QSize(40, 40))
-        self.exportButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::hover {\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        icon9 = QtGui.QIcon()
-        icon9.addPixmap(QtGui.QPixmap(":/img/icon/导出.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        self.exportButton.setMaximumSize(QtCore.QSize(40, 40))
+        icon9 = QtGui.QIcon(); icon9.addPixmap(QtGui.QPixmap(":/img/icon/导出.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.exportButton.setIcon(icon9)
         self.exportButton.setIconSize(QtCore.QSize(30, 30))
-        self.exportButton.setObjectName("exportButton")
+        self.exportButton.setObjectName("exportButton") # Use global style or specific later
         self.horizontalLayout_12.addWidget(self.exportButton)
-        
-        # 添加停止按钮
+        # Stop Button
         self.stopButton = QtWidgets.QPushButton(self.groupBox_201)
         self.stopButton.setMinimumSize(QtCore.QSize(40, 40))
-        self.stopButton.setStyleSheet("QPushButton {\n"
-"border-style: solid;\n"
-"border-width: 0px;\n"
-"border-radius: 0px;\n"
-"background-color: rgba(223, 223, 223, 0);}\n"
-"QPushButton::hover {\n"
-"background-color: rgba(223, 223, 223, 150);}")
-        icon8 = QtGui.QIcon()
-        icon8.addPixmap(QtGui.QPixmap(":/img/icon/终止.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        self.stopButton.setMaximumSize(QtCore.QSize(40, 40))
+        icon8 = QtGui.QIcon(); icon8.addPixmap(QtGui.QPixmap(":/img/icon/终止.png"), QtGui.QIcon.Normal, QtGui.QIcon.Off)
         self.stopButton.setIcon(icon8)
         self.stopButton.setIconSize(QtCore.QSize(30, 30))
-        self.stopButton.setObjectName("stopButton")
+        self.stopButton.setObjectName("stopButton") # Use global style or specific later
         self.horizontalLayout_12.addWidget(self.stopButton)
-        
-        self.verticalLayout_4.addLayout(self.horizontalLayout_12)
-        self.verticalLayout_4.setStretch(1, 1)
+        self.verticalLayout_4.addLayout(self.horizontalLayout_12) # Add controls layout
+
+        # Set stretch factor for the splitter in video area layout
+        self.verticalLayout_4.setStretch(1, 1) # Make splitter expand
+
+        # Add video area groupbox to the right vertical layout
         self.verticalLayout_right.addWidget(self.groupBox_201)
 
-        # Create a horizontal layout for the charts
+        # -- 图表区 --
         self.horizontalLayout_charts = QtWidgets.QHBoxLayout()
         self.horizontalLayout_charts.setObjectName("horizontalLayout_charts")
-        self.horizontalLayout_charts.setSpacing(10) # Add some spacing between charts
+        self.horizontalLayout_charts.setSpacing(10)
 
-        # Create chart placeholder 1 using pyqtgraph PlotWidget
-        self.chart_placeholder_1 = pg.PlotWidget(title="Class Counts Over Time")
+        # Chart 1 (PyQtGraph)
+        self.chart_placeholder_1 = pg.PlotWidget() # No title here, set in code
         self.chart_placeholder_1.setObjectName("chart_placeholder_1")
-        self.chart_placeholder_1.setMinimumSize(QtCore.QSize(150, 100)) # Set minimum size
-        # Optional: Set background transparent or specific color
-        self.chart_placeholder_1.setBackground('transparent') # or e.g., (20, 20, 30, 180)
-        # Add plot widget directly instead of GroupBox
+        self.chart_placeholder_1.setMinimumSize(QtCore.QSize(150, 100))
+        self.chart_placeholder_1.setBackground('transparent')
+        # Style plot items (grid, axes, labels) in main code __init__
         self.horizontalLayout_charts.addWidget(self.chart_placeholder_1)
 
-        # Keep placeholders 2 and 3 as GroupBoxes for now
-        self.chart_placeholder_2 = QtWidgets.QGroupBox("图表区域 2")
-        # ... (rest of placeholder 2 setup)
+        # Chart 2 (GroupBox Placeholder)
+        self.chart_placeholder_2 = QtWidgets.QGroupBox(self.groupBox_18) # Parent?
+        self.chart_placeholder_2.setObjectName("chart_placeholder_2")
+        self.chart_placeholder_2.setTitle("图表区域 2") # Example Title
         self.horizontalLayout_charts.addWidget(self.chart_placeholder_2)
 
-        self.chart_placeholder_3 = QtWidgets.QGroupBox("图表区域 3")
-        # ... (rest of placeholder 3 setup)
+        # Chart 3 (GroupBox Placeholder)
+        self.chart_placeholder_3 = QtWidgets.QGroupBox(self.groupBox_18) # Parent?
+        self.chart_placeholder_3.setObjectName("chart_placeholder_3")
+        self.chart_placeholder_3.setTitle("图表区域 3") # Example Title
         self.horizontalLayout_charts.addWidget(self.chart_placeholder_3)
 
-        # Add the chart layout to the right vertical layout
+        # Add chart layout to the right vertical layout
         self.verticalLayout_right.addLayout(self.horizontalLayout_charts)
 
-        # Set stretch factors for the vertical layout (video area vs charts area)
-        self.verticalLayout_right.setStretch(0, 3)  # groupBox_201 (视频区域)
-        self.verticalLayout_right.setStretch(1, 2)  # horizontalLayout_charts (图表区域)
+        # Set stretch factors for right layout (Video vs Charts)
+        self.verticalLayout_right.setStretch(0, 3) # Video area larger
+        self.verticalLayout_right.setStretch(1, 2) # Charts area smaller
 
-        # Set stretch factors for the horizontal layout (equal size for charts)
-        self.horizontalLayout_charts.setStretch(0, 1)
-        self.horizontalLayout_charts.setStretch(1, 1)
-        self.horizontalLayout_charts.setStretch(2, 1)
+        # Add right vertical layout to the main horizontal layout
+        self.horizontalLayout_7.addLayout(self.verticalLayout_right)
 
-        # NOW add the main horizontal layout to the main vertical layout
+        # Add main content layout (horizontalLayout_7) to the main vertical layout
         self.verticalLayout_6.addLayout(self.horizontalLayout_7)
 
+        # --- 状态栏 ---
         self.groupBox_4 = QtWidgets.QGroupBox(self.groupBox_18)
         self.groupBox_4.setMinimumSize(QtCore.QSize(0, 30))
         self.groupBox_4.setMaximumSize(QtCore.QSize(16777215, 30))
-        self.groupBox_4.setStyleSheet("#groupBox_4{\n"
-"background-color: rgba(75, 75, 75, 150);\n"
-"border: 0px solid #42adff;\n"
-"border-left: 0px solid rgba(29, 83, 185, 255);\n"
-"border-right: 0px solid rgba(29, 83, 185, 255);\n"
-"border-top: 1px solid rgba(200, 200, 200,100);\n"
-"border-radius:0px;}")
         self.groupBox_4.setTitle("")
-        self.groupBox_4.setObjectName("groupBox_4")
+        self.groupBox_4.setObjectName("groupBox_4") # Style applied globally or specifically later
         self.horizontalLayout_10 = QtWidgets.QHBoxLayout(self.groupBox_4)
-        self.horizontalLayout_10.setContentsMargins(-1, 0, -1, 0)
+        self.horizontalLayout_10.setContentsMargins(11, 0, 11, 0)
         self.horizontalLayout_10.setSpacing(0)
         self.horizontalLayout_10.setObjectName("horizontalLayout_10")
-        self.statistic_label = QtWidgets.QLabel(self.groupBox_4)
+        self.statistic_label = QtWidgets.QLabel(self.groupBox_4) # Status Label
         self.statistic_label.setMouseTracking(False)
-        self.statistic_label.setStyleSheet("QLabel\n"
-"{\n"
-"    font-size: 16px;\n"
-"    font-family: \"Microsoft YaHei\";\n"
-"    font-weight: light;\n"
-"         border-radius:9px;\n"
-"        background:rgba(66, 195, 255, 0);\n"
-"color: rgb(218, 218, 218);\n"
-"}\n"
-"")
+        self.statistic_label.setStyleSheet("QLabel { font-size: 16px; font-family: \"Microsoft YaHei\"; font-weight: light; color: rgb(218, 218, 218); background: transparent; }")
         self.statistic_label.setText("")
         self.statistic_label.setObjectName("statistic_label")
         self.horizontalLayout_10.addWidget(self.statistic_label)
-        self.verticalLayout_6.addWidget(self.groupBox_4)
-        self.verticalLayout_2.addWidget(self.groupBox_18)
-        
-        mainWindow.setCentralWidget(self.centralwidget)
+        self.verticalLayout_6.addWidget(self.groupBox_4) # Add status bar to main layout
 
-        self.retranslateUi(mainWindow)
-        QtCore.QMetaObject.connectSlotsByName(mainWindow)
-
-        # 在setupUi方法的最后，添加全局样式设置
+        # Apply Global Stylesheet
         mainWindow.setStyleSheet("""
             QMainWindow {
-                background: transparent;
+                background: transparent; /* Allows background label/gif to show */
             }
-            QWidget#centralwidget { /* Apply background only to the central widget if needed, or keep transparent */
+            QWidget#centralwidget {
                  background: transparent;
             }
             QGroupBox {
-                background-color: transparent; /* Default transparent background */
-                border: 1px solid rgba(65, 173, 255, 0.8); /* Default light blue border */
+                background-color: rgba(13, 27, 42, 0.85); /* Dark blue semi-transparent */
+                border: 1px solid rgba(65, 173, 255, 0.6); /* Lighter blue border */
                 border-radius: 5px;
-                margin-top: 5px; /* Add some margin for titles */
+                margin-top: 15px; /* Make space for title */
+                padding: 5px; /* Add padding inside groupbox */
             }
             QGroupBox::title {
                  subcontrol-origin: margin;
+                 subcontrol-position: top left;
                  left: 10px;
                  padding: 0 3px 0 3px;
                  color: rgba(173, 216, 230, 0.9); /* Light blue title */
+                 background-color: rgba(13, 27, 42, 0.9); /* Match groupbox bg */
+                 border-radius: 3px;
             }
+            /* Specific GroupBox Styles */
+            QGroupBox#groupBox { /* Title bar */
+                 background-color: transparent;
+                 border: none;
+                 border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                 border-radius: 0px;
+                 margin-top: 0px;
+                 padding: 0px;
+            }
+             QGroupBox#groupBox_2, QGroupBox#groupBox_9, QGroupBox#groupBox_3 { /* Header sections */
+                 background-color: transparent;
+                 border: none;
+                 border-bottom: 1px solid rgba(65, 173, 255, 0.8);
+                 border-radius: 0px;
+                 margin-top: 0px;
+                 padding: 0px 5px; /* Add horizontal padding */
+            }
+             QGroupBox#groupBox_4 { /* Status bar */
+                 background-color: rgba(13, 27, 42, 0.9); /* Match default groupbox */
+                 border: none;
+                 border-top: 1px solid rgba(65, 173, 255, 0.8);
+                 border-radius: 0px;
+                 margin-top: 0px;
+                 padding: 0px;
+            }
+            /* Groupboxes containing just layouts/widgets, no visible border/bg */
+            QGroupBox#inputSourceGroupBox, QGroupBox#groupBox_6, QGroupBox#groupBox_10 {
+                 background-color: transparent;
+                 border: none;
+                 margin-top: 0px;
+                 padding: 0px;
+            }
+
             QLabel {
-                color: rgba(173, 216, 230, 0.9); /* Light blue text */
+                color: rgba(218, 223, 225, 0.9); /* Off-white text */
                 background: transparent;
                 font-family: "Microsoft YaHei";
             }
+            /* Specific Labels */
+             QLabel#label_4 { /* Main Title */
+                 color: rgba(173, 216, 230, 0.95); /* Brighter title */
+             }
+             QLabel#label_5, QLabel#label_11, QLabel#label_6 { /* Section Headers */
+                  color: rgba(173, 216, 230, 0.9);
+             }
+             QLabel#fps_label {
+                  color: rgba(173, 216, 230, 0.9);
+             }
+             QLabel#statistic_label {
+                   color: rgba(218, 223, 225, 0.8); /* Slightly dimmer status text */
+             }
+
             QPushButton {
-                 background-color: rgba(0, 0, 0, 0.1);
+                 background-color: rgba(0, 0, 0, 0.2);
                  border: 1px solid rgba(65, 173, 255, 0.6);
                  border-radius: 3px;
-                 color: rgba(173, 216, 230, 0.9);
+                 color: rgba(218, 223, 225, 0.9);
                  font-family: "Microsoft YaHei";
                  padding: 4px 8px;
+                 min-height: 20px; /* Ensure minimum height */
             }
             QPushButton:hover {
                  background-color: rgba(65, 173, 255, 0.2);
@@ -1132,236 +753,332 @@ class Ui_mainWindow(object):
             QPushButton:pressed {
                  background-color: rgba(65, 173, 255, 0.1);
             }
-            /* Style for specific title bar buttons */
-            QPushButton#minButton, QPushButton#maxButton, QPushButton#closeButton {
+            QPushButton:disabled {
+                 background-color: rgba(0, 0, 0, 0.1);
+                 border: 1px solid rgba(65, 173, 255, 0.3);
+                 color: rgba(218, 223, 225, 0.4);
+            }
+            /* Specific Buttons */
+             QPushButton#minButton, QPushButton#maxButton, QPushButton#closeButton { /* Title bar buttons */
                 background-color: transparent;
                 border: none;
                 padding: 0px;
-            }
-            QPushButton#minButton:hover, QPushButton#maxButton:hover, QPushButton#closeButton:hover {
+             }
+             QPushButton#minButton:hover, QPushButton#maxButton:hover, QPushButton#closeButton:hover {
                  background-color: rgba(65, 173, 255, 0.2);
-            }
+             }
+             QPushButton#infraredBrowseButton, QPushButton#thermalBrowseButton {
+                  padding: 2px; /* Adjust padding for icon buttons */
+             }
+             QPushButton#runButton, QPushButton#exportButton, QPushButton#stopButton { /* Media controls */
+                  background-color: transparent;
+                  border: none;
+                  padding: 0px;
+                  border-radius: 5px; /* Rounded corners */
+             }
+              QPushButton#runButton:hover, QPushButton#exportButton:hover, QPushButton#stopButton:hover {
+                  background-color: rgba(65, 173, 255, 0.2);
+             }
+
             QComboBox {
                 background-color: rgba(0, 0, 0, 0.2);
                 border: 1px solid rgba(65, 173, 255, 0.6);
                 border-radius: 3px;
-                color: rgba(173, 216, 230, 0.9);
+                color: rgba(218, 223, 225, 0.9);
                 font-family: "Microsoft YaHei";
-                padding: 1px 18px 1px 5px;
+                padding: 1px 18px 1px 5px; /* Make space for arrow */
+                min-height: 24px; /* Ensure consistent height */
             }
-            QComboBox:drop-down {
+            QComboBox:disabled {
+                 background-color: rgba(0, 0, 0, 0.1);
+                 border: 1px solid rgba(65, 173, 255, 0.3);
+                 color: rgba(218, 223, 225, 0.4);
+            }
+            QComboBox::drop-down {
                 border: none;
                 background: transparent;
+                width: 15px;
             }
             QComboBox::down-arrow {
                 image: url(:/img/icon/下拉_白色.png);
-                width: 10px;
-                height: 10px;
+                width: 10px; height: 10px;
             }
-             QComboBox QAbstractItemView { /* Style for dropdown list */
-                 background-color: rgba(13, 27, 42, 0.95); /* Dark background for dropdown */
+             QComboBox QAbstractItemView { /* Dropdown list */
+                 background-color: rgba(13, 27, 42, 0.95); /* Dark background */
                  border: 1px solid rgba(65, 173, 255, 0.8);
                  selection-background-color: rgba(65, 173, 255, 0.3);
-                 color: rgba(173, 216, 230, 0.9);
+                 color: rgba(218, 223, 225, 0.9);
                  outline: none;
+                 padding: 2px;
              }
+
+            QLineEdit {
+                 background-color: rgba(0, 0, 0, 0.2);
+                 border: 1px solid rgba(65, 173, 255, 0.6);
+                 border-radius: 3px;
+                 color: rgba(218, 223, 225, 0.9);
+                 font-family: "Microsoft YaHei";
+                 padding: 1px 5px;
+                 min-height: 24px; /* Ensure consistent height */
+            }
+            QLineEdit:read-only {
+                 background-color: rgba(0, 0, 0, 0.1);
+                 color: rgba(218, 223, 225, 0.6);
+            }
+
             QSpinBox, QDoubleSpinBox {
                 background-color: rgba(0, 0, 0, 0.2);
                 border: 1px solid rgba(65, 173, 255, 0.6);
                 border-radius: 3px;
-                color: rgba(173, 216, 230, 0.9);
+                color: rgba(218, 223, 225, 0.9);
                 font-family: "Microsoft YaHei";
                 padding: 1px 5px;
+                min-height: 24px; /* Ensure consistent height */
             }
-             /* SpinBox/DoubleSpinBox Buttons */
-             QSpinBox::up-button, QDoubleSpinBox::up-button {
-                 subcontrol-origin: border;
-                 subcontrol-position: top right;
-                 width: 16px;
-                 image: url(:/img/icon/箭头_列表收起.png);
-                 background-color: transparent;
-             }
+             QSpinBox::up-button, QDoubleSpinBox::up-button,
              QSpinBox::down-button, QDoubleSpinBox::down-button {
                  subcontrol-origin: border;
-                 subcontrol-position: bottom right;
                  width: 16px;
-                 image: url(:/img/icon/箭头_列表展开.png);
                  background-color: transparent;
+                 border: none;
+             }
+             QSpinBox::up-button, QDoubleSpinBox::up-button {
+                 subcontrol-position: top right;
+                 image: url(:/img/icon/箭头_列表收起.png);
+             }
+             QSpinBox::down-button, QDoubleSpinBox::down-button {
+                 subcontrol-position: bottom right;
+                 image: url(:/img/icon/箭头_列表展开.png);
              }
              QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
              QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
                  background-color: rgba(65, 173, 255, 0.2);
              }
+
             QSlider::groove:horizontal {
-                border: 1px solid rgba(65, 173, 255, 0.6);
+                border: 1px solid rgba(65, 173, 255, 0.4);
                 height: 3px;
                 background: rgba(0, 0, 0, 0.2);
-                 margin: 0px 5px; /* Adjust margin for handle */
+                margin: 0px 5px;
+                border-radius: 1px;
             }
             QSlider::handle:horizontal {
                 background: rgba(65, 173, 255, 0.9);
                 width: 12px;
-                margin: -5px 0; /* Handle goes over groove */
+                margin: -5px 0; /* Adjust for handle size */
                 border-radius: 6px;
             }
-             QSlider::add-page:horizontal { background: rgba(0, 0, 0, 0.2); }
-             QSlider::sub-page:horizontal { background: rgba(65, 173, 255, 0.6); }
+            QSlider::sub-page:horizontal {
+                 background: rgba(65, 173, 255, 0.6);
+                 border-radius: 1px;
+            }
+             QSlider::add-page:horizontal {
+                 background: rgba(0, 0, 0, 0.2);
+                 border-radius: 1px;
+            }
+            /* ProgressBar is also a QSlider */
+            QSlider#progressBar::groove:horizontal {
+                 border: 1px solid rgba(200, 200, 200, 0.6);
+                 height: 8px;
+                 background: rgba(0, 0, 0, 0.3);
+                 margin: 2px 0;
+                 border-radius: 4px;
+            }
+            QSlider#progressBar::handle:horizontal {
+                 background: rgba(65, 173, 255, 0.8);
+                 border: 1px solid rgba(65, 173, 255, 0.9);
+                 width: 16px;
+                 margin: -4px 0; /* Adjust for handle size */
+                 border-radius: 3px;
+            }
+            QSlider#progressBar::sub-page:horizontal {
+                 background: rgba(65, 173, 255, 0.7);
+                 border-radius: 4px;
+            }
+             QSlider#progressBar::add-page:horizontal {
+                 background: rgba(0, 0, 0, 0.3);
+                 border-radius: 4px;
+            }
+
+
             QCheckBox {
-                color: rgba(173, 216, 230, 0.9);
+                color: rgba(218, 223, 225, 0.9);
                 font-family: "Microsoft YaHei";
-                 spacing: 5px;
+                spacing: 5px;
+                background: transparent;
+            }
+            QCheckBox:disabled {
+                 color: rgba(218, 223, 225, 0.4);
             }
              QCheckBox::indicator {
-                 width: 20px;
-                 height: 20px;
+                 width: 20px; height: 20px;
              }
-             QCheckBox::indicator:unchecked {
-                 image: url(:/img/icon/button-off.png);
-             }
-             QCheckBox::indicator:checked {
-                 image: url(:/img/icon/button-on.png);
-             }
+             QCheckBox::indicator:unchecked { image: url(:/img/icon/button-off.png); }
+             QCheckBox::indicator:checked { image: url(:/img/icon/button-on.png); }
+             QCheckBox::indicator:disabled { image: url(:/img/icon/button-off-disabled.png); } /* Add disabled state? */
+
+
             QListWidget {
                 background-color: rgba(0, 0, 0, 0.2);
                 border: 1px solid rgba(65, 173, 255, 0.6);
-                color: rgba(173, 216, 230, 0.9);
+                color: rgba(218, 223, 225, 0.9);
                 font-family: "Microsoft YaHei";
-                 padding: 2px;
+                padding: 2px;
+                border-radius: 3px;
+            }
+            QListWidget::item {
+                 padding: 3px 5px; /* Spacing for items */
+                 border-bottom: 1px solid rgba(65, 173, 255, 0.1); /* Separator line */
             }
              QListWidget::item:selected {
                  background-color: rgba(65, 173, 255, 0.3);
-                 border: none;
+                 border: none; /* Remove border on selected */
              }
+
             QSplitter::handle {
                 background: rgba(65, 173, 255, 0.5);
             }
-            QSplitter::handle:horizontal {
-                 width: 2px;
-                 margin: 2px 0;
-             }
-             QSplitter::handle:vertical {
-                 height: 2px;
-                 margin: 0 2px;
-             }
-        """)
+            QSplitter::handle:horizontal { width: 2px; margin: 2px 0; }
+            QSplitter::handle:vertical { height: 2px; margin: 0 2px; }
 
-        # --- Specific Overrides for GroupBoxes --- #
-
-        # Title bar groupbox - transparent background, only bottom border
-        self.groupBox.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent;
-                border: none;
-                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
-                border-radius: 0px; /* No rounded corners for title bar */
-                margin-top: 0px; /* Reset margin */
+            /* Style the video labels */
+            QLabel#infrared_video_label, QLabel#thermal_video_label, QLabel#out_video {
+                border: 1px solid rgba(65, 173, 255, 0.6);
+                border-radius: 4px;
+                background-color: rgba(0, 0, 0, 0.2); /* Slightly dark background */
+                color: rgba(218, 223, 225, 0.7); /* Placeholder text color */
             }
         """)
 
-        # Left Panel Header GroupBoxes - transparent background, only bottom border
-        self.groupBox_2.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent;
-                border: none;
-                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
-                border-radius: 0px;
-                margin-top: 0px;
-            }
-        """)
-        self.groupBox_9.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent;
-                border: none;
-                border-top: 1px solid rgba(65, 173, 255, 0.8); /* Top border instead? */
-                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
-                border-radius: 0px;
-                margin-top: 0px;
-            }
-        """)
+        self.retranslateUi(mainWindow)
+        # Connect signals/slots after all UI elements are created
+        self.inputModeComboBox.currentIndexChanged.connect(self.updateInputWidgets)
+        self.updateInputWidgets(self.inputModeComboBox.currentIndex()) # Set initial state
+        QtCore.QMetaObject.connectSlotsByName(mainWindow)
 
-        # Video Area Header GroupBox - transparent background, only bottom border
-        self.groupBox_3.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent;
-                border: none;
-                border-bottom: 1px solid rgba(65, 173, 255, 0.8);
-                border-radius: 0px;
-                margin-top: 0px;
-            }
-        """)
 
-        # Status Bar GroupBox - transparent background, only top border
-        self.groupBox_4.setStyleSheet("""
-            QGroupBox {
-                background-color: transparent;
-                border: none;
-                border-top: 1px solid rgba(65, 173, 255, 0.8);
-                border-radius: 0px;
-                margin-top: 0px;
-            }
-        """)
+    def updateInputWidgets(self, index):
+        # 0: 双路文件, 1: 红外文件, 2: 热成像文件
+        show_infrared = (index == 0 or index == 1)
+        show_thermal = (index == 0 or index == 2)
 
-        # Internal layout GroupBoxes in left panel - no border, transparent bg
-        self.groupBox_5.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
-        self.groupBox_6.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
-        self.groupBox_10.setStyleSheet("QGroupBox { background-color: transparent; border: none; margin-top: 0px; }")
+        self.label_infrared.setVisible(show_infrared)
+        self.infraredPathEdit.setVisible(show_infrared)
+        self.infraredBrowseButton.setVisible(show_infrared)
 
-        # Remove previously set specific styles for main content areas (will use default)
-        self.groupBox_8.setStyleSheet("") # Reset to use default
-        self.groupBox_201.setStyleSheet("") # Reset to use default
-        self.chart_placeholder_2.setStyleSheet("") # Reset to use default
-        self.chart_placeholder_3.setStyleSheet("") # Reset to use default
+        self.label_thermal.setVisible(show_thermal)
+        self.thermalPathEdit.setVisible(show_thermal)
+        self.thermalBrowseButton.setVisible(show_thermal)
 
-        # Keep splitter style
-        self.splitter.setStyleSheet("""
-            QSplitter::handle {
-                background: rgba(65, 173, 255, 0.5);
-            }
-            QSplitter::handle:horizontal {
-                 width: 2px;
-                 margin: 2px 0;
-             }
-        """)
+        # Show the groupbox if any row is visible
+        self.inputSourceGroupBox.setVisible(show_infrared or show_thermal)
 
-    def retranslateUi(self, mainWindow):
-        _translate = QtCore.QCoreApplication.translate
-        mainWindow.setWindowTitle(_translate("mainWindow", "YOLOv5检测界面"))
-        self.label_4.setText(_translate("mainWindow", "YOLOv5图形界面"))
-        self.groupBox_201.setTitle("")
-        self.groupBox_8.setTitle("")
-        self.groupBox_4.setTitle("")
-        self.minButton.setToolTip(_translate("mainWindow", "最小化"))
-        self.maxButton.setToolTip(_translate("mainWindow", "最大化"))
-        self.closeButton.setToolTip(_translate("mainWindow", "关闭"))
-        self.speedLabel.setText(_translate("mainWindow", "倍速:"))
-        self.exportButton.setToolTip(_translate("mainWindow", "导出视频"))
-        self.label_5.setText(_translate("mainWindow", "设置"))
-        self.label_3.setText(_translate("mainWindow", "模型选择"))
-        self.comboBox.setItemText(0, _translate("mainWindow", "yolov5l.pt"))
-        self.comboBox.setItemText(1, _translate("mainWindow", "yolov5m.pt"))
-        self.comboBox.setItemText(2, _translate("mainWindow", "yolov5n.pt"))
-        self.comboBox.setItemText(3, _translate("mainWindow", "yolov5s.pt"))
-        self.comboBox.setItemText(4, _translate("mainWindow", "yolov5x.pt")) 
-        self.label_10.setText(_translate("mainWindow", "输入视频"))
-        self.fileButton.setToolTip(_translate("mainWindow", "打开文件"))
-        self.label_2.setText(_translate("mainWindow", "IoU阈值"))
-        self.label.setText(_translate("mainWindow", "置信度"))
-        self.label_8.setText(_translate("mainWindow", "速度"))
-        self.checkBox.setText(_translate("mainWindow", "启动延迟"))
-        self.saveCheckBox.setText(_translate("mainWindow", "自动保存结果"))
-        self.label_11.setText(_translate("mainWindow", "结果统计"))
-        self.label_6.setText(_translate("mainWindow", "实时预览"))
-        
-        # 连接窗口大小改变信号
-        mainWindow.resizeEvent = self.handleResize
+        # Clear paths when mode changes? Optional.
+        # self.infraredPathEdit.clear()
+        # self.thermalPathEdit.clear()
+
 
     def handleResize(self, event):
         """处理窗口大小改变事件"""
         if hasattr(self, 'background_label') and hasattr(self, 'background_movie'):
             self.background_label.setGeometry(0, 0, event.size().width(), event.size().height())
             self.background_movie.setScaledSize(QtCore.QSize(event.size().width(), event.size().height()))
+        # Call the default handler if needed, or just accept
         if event:
-            event.accept()
+             event.accept()
+
+
+    def retranslateUi(self, mainWindow):
+        _translate = QtCore.QCoreApplication.translate
+        mainWindow.setWindowTitle(_translate("mainWindow", "浓烟环境人体目标判别系统")) # Updated Title
+        self.label_4.setText(_translate("mainWindow", "浓烟环境人体目标判别")) # Updated Title Text
+
+        # Tooltips for title bar buttons
+        self.minButton.setToolTip(_translate("mainWindow", "最小化"))
+        self.maxButton.setToolTip(_translate("mainWindow", "最大化/还原"))
+        self.closeButton.setToolTip(_translate("mainWindow", "关闭"))
+
+        # Left Panel - Settings Header
+        self.label_5.setText(_translate("mainWindow", "参数设置"))
+
+        # Left Panel - Model Selection
+        self.label_3.setText(_translate("mainWindow", "模型选择:"))
+        # Add model items (assuming pt files are found by main.py's search_pt)
+        # self.comboBox.setItemText(0, _translate("mainWindow", "yolov5l.pt"))
+        # ... add items dynamically in main.py after search_pt ...
+
+        # Left Panel - Input Mode
+        self.label_inputMode.setText(_translate("mainWindow", "输入模式:"))
+        self.inputModeComboBox.setItemText(0, _translate("mainWindow", "双路文件"))
+        self.inputModeComboBox.setItemText(1, _translate("mainWindow", "红外文件"))
+        self.inputModeComboBox.setItemText(2, _translate("mainWindow", "热成像文件"))
+        # Add other modes like Camera/RTSP here if implemented
+
+        # Left Panel - Input Source File Selection
+        self.label_infrared.setText(_translate("mainWindow", "红外视频:"))
+        self.infraredBrowseButton.setToolTip(_translate("mainWindow", "选择红外视频文件"))
+        self.label_thermal.setText(_translate("mainWindow", "热成像:")) # Keep it short
+        self.thermalBrowseButton.setToolTip(_translate("mainWindow", "选择热成像视频文件"))
+
+        # Left Panel - Dehaze
+        self.label_dehaze.setText(_translate("mainWindow", "启用去烟:"))
+        self.dehazeCheckBox.setToolTip(_translate("mainWindow", "对红外视频应用去烟预处理"))
+
+        # Left Panel - IoU
+        if hasattr(self, 'label_2'): # Check if re-added
+            self.label_2.setText(_translate("mainWindow", "IoU 阈值:"))
+        self.iouSpinBox.setToolTip(_translate("mainWindow", "非极大值抑制 IoU 阈值"))
+        self.iouSlider.setToolTip(_translate("mainWindow", "非极大值抑制 IoU 阈值"))
+
+        # Left Panel - Confidence
+        if hasattr(self, 'label'): # Check if re-added
+             self.label.setText(_translate("mainWindow", "置信度阈值:"))
+        self.confSpinBox.setToolTip(_translate("mainWindow", "目标检测置信度阈值"))
+        self.confSlider.setToolTip(_translate("mainWindow", "目标检测置信度阈值"))
+
+        # Left Panel - Speed/Delay
+        if hasattr(self, 'label_8'): # Check if re-added
+             self.label_8.setText(_translate("mainWindow", "处理延迟:"))
+        if hasattr(self, 'checkBox'): # Check if re-added
+             self.checkBox.setText(_translate("mainWindow", "启用"))
+             self.checkBox.setToolTip(_translate("mainWindow", "在每次处理后添加额外延迟"))
+        self.rateSpinBox.setToolTip(_translate("mainWindow", "每次处理后的额外延迟(ms)")) # Assuming unit is ms
+        self.rateSlider.setToolTip(_translate("mainWindow", "每次处理后的额外延迟(ms)"))
+
+        # Left Panel - Save Results
+        if hasattr(self, 'saveCheckBox'): # Check if re-added
+            self.saveCheckBox.setText(_translate("mainWindow", "自动保存处理结果视频"))
+            self.saveCheckBox.setToolTip(_translate("mainWindow", "将带有检测框的视频保存到指定目录"))
+
+        # Left Panel - Results Statistics Header
+        if hasattr(self, 'label_11'): # Check if re-added
+            self.label_11.setText(_translate("mainWindow", "结果统计"))
+
+        # Right Panel - Video Area Header
+        self.label_6.setText(_translate("mainWindow", "视频预览"))
+        self.fps_label.setText(_translate("mainWindow", "FPS: --")) # Initial FPS text
+
+        # Right Panel - Video Labels Placeholder Text
+        if hasattr(self, 'infrared_video_label'):
+             self.infrared_video_label.setText(_translate("mainWindow", "红外输入"))
+        if hasattr(self, 'thermal_video_label'):
+             self.thermal_video_label.setText(_translate("mainWindow", "热成像输入"))
+        if hasattr(self, 'out_video'):
+             self.out_video.setText(_translate("mainWindow", "处理结果"))
+
+        # Right Panel - Video Controls Tooltips
+        self.runButton.setToolTip(_translate("mainWindow", "运行/暂停"))
+        self.speedLabel.setText(_translate("mainWindow", "倍速:"))
+        self.speedComboBox.setToolTip(_translate("mainWindow", "视频播放速度(仅文件模式)"))
+        self.progressBar.setToolTip(_translate("mainWindow", "视频进度"))
+        self.exportButton.setToolTip(_translate("mainWindow", "导出处理后的视频"))
+        self.stopButton.setToolTip(_translate("mainWindow", "停止处理"))
+
+        # Chart placeholder titles (If they remain GroupBoxes)
+        if hasattr(self, 'chart_placeholder_2'):
+            self.chart_placeholder_2.setTitle(_translate("mainWindow", "图表区域 2"))
+        if hasattr(self, 'chart_placeholder_3'):
+            self.chart_placeholder_3.setTitle(_translate("mainWindow", "图表区域 3"))
 
 from MouseLabel import Label_click_Mouse
 import apprcc_rc
